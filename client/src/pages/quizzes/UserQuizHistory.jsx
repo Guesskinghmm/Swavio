@@ -72,7 +72,7 @@ export default function UserQuizHistory() {
             <p className="text-sm">No quizzes taken yet.</p>
           </div>
         ) : (
-          <div className="divide-y divide-gray-150 dark:divide-gray-800">
+          <div className="divide-y divide-gray-200 dark:divide-gray-800">
             {/* Table Header */}
             <div className="hidden sm:grid grid-cols-12 gap-4 px-6 py-3.5 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider bg-gray-50/50 dark:bg-gray-900/20">
               <div className="col-span-6">Skill</div>
@@ -87,7 +87,7 @@ export default function UserQuizHistory() {
               return (
                 <div
                   key={q._id}
-                  className="grid grid-cols-12 gap-4 items-center px-6 py-4 hover:bg-gray-50/40 dark:hover:bg-gray-850/20 transition-colors"
+                  className="grid grid-cols-12 gap-4 items-center px-6 py-4 hover:bg-gray-50/60 dark:hover:bg-gray-800/40 transition-colors"
                 >
                   {/* Skill */}
                   <div className="col-span-12 sm:col-span-6 flex items-center gap-3">

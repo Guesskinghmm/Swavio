@@ -6,13 +6,13 @@ export default function RecentActivity({ sessions = [], connections = [] }) {
   const [localSessions, setLocalSessions] = useState([]);
   const [localConnections, setLocalConnections] = useState([]);
 
-  // ✅ Load from localStorage and filter out deleted items
+  // ✅ Load from localStorage and filter out dismissed items by _id
   useEffect(() => {
-    const deletedSessions = JSON.parse(localStorage.getItem("deletedSessions") || "[]");
-    const deletedConnections = JSON.parse(localStorage.getItem("deletedConnections") || "[]");
+    const deletedSessions = new Set(JSON.parse(localStorage.getItem("deletedSessionIds") || "[]"));
+    const deletedConnections = new Set(JSON.parse(localStorage.getItem("deletedConnectionIds") || "[]"));
 
-    const filteredSessions = sessions.filter((s, i) => !deletedSessions.includes(i));
-    const filteredConnections = connections.filter((c, i) => !deletedConnections.includes(i));
+    const filteredSessions = sessions.filter((s) => !deletedSessions.has(s._id));
+    const filteredConnections = connections.filter((c) => !deletedConnections.has(c._id));
 
     setLocalSessions(filteredSessions);
     setLocalConnections(filteredConnections);
@@ -37,31 +37,27 @@ export default function RecentActivity({ sessions = [], connections = [] }) {
     return `${formattedDate} at ${formattedTime}`;
   };
 
-  // ✅ Delete connection & store in localStorage
-  const deleteConnection = (index) => {
-    const updated = localConnections.filter((_, i) => i !== index);
-    setLocalConnections(updated);
-
-    const deleted = JSON.parse(localStorage.getItem("deletedConnections") || "[]");
-    deleted.push(index);
-    localStorage.setItem("deletedConnections", JSON.stringify(deleted));
+  // ✅ Dismiss connection by _id & store in localStorage
+  const deleteConnection = (id) => {
+    setLocalConnections((prev) => prev.filter((c) => c._id !== id));
+    const deleted = JSON.parse(localStorage.getItem("deletedConnectionIds") || "[]");
+    if (!deleted.includes(id)) deleted.push(id);
+    localStorage.setItem("deletedConnectionIds", JSON.stringify(deleted));
   };
 
-  // ✅ Delete session & store in localStorage
-  const deleteSession = (index) => {
-    const updated = localSessions.filter((_, i) => i !== index);
-    setLocalSessions(updated);
-
-    const deleted = JSON.parse(localStorage.getItem("deletedSessions") || "[]");
-    deleted.push(index);
-    localStorage.setItem("deletedSessions", JSON.stringify(deleted));
+  // ✅ Dismiss session by _id & store in localStorage
+  const deleteSession = (id) => {
+    setLocalSessions((prev) => prev.filter((s) => s._id !== id));
+    const deleted = JSON.parse(localStorage.getItem("deletedSessionIds") || "[]");
+    if (!deleted.includes(id)) deleted.push(id);
+    localStorage.setItem("deletedSessionIds", JSON.stringify(deleted));
   };
 
   const isEmpty = sortedSessions.length === 0 && localConnections.length === 0;
 
   return (
-    <div className="bg-white dark:bg-gray-800 p-5 rounded-lg shadow text-gray-900 dark:text-gray-100">
-      <h2 className="text-lg font-semibold mb-3 flex items-center">
+    <div className="card card-p text-gray-900 dark:text-gray-100">
+      <h2 className="section-heading mb-3 flex items-center">
         <Clock size={18} className="text-blue-500 mr-2" /> Recent Activity
       </h2>
 
@@ -79,14 +75,14 @@ export default function RecentActivity({ sessions = [], connections = [] }) {
         <ul className="space-y-3">
           {/* 🔹 Connections with Swipe-to-Delete */}
           <AnimatePresence>
-            {localConnections.slice(0, 3).map((c, i) => (
+            {localConnections.slice(0, 3).map((c) => (
               <motion.li
-                key={`conn-${i}`}
-                className="group p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 flex items-center justify-between space-x-3 relative"
+                key={`conn-${c._id || c.name}`}
+                className="group p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 flex items-center justify-between space-x-3 relative"
                 drag="x"
                 dragConstraints={{ left: 0, right: 0 }}
                 onDragEnd={(e, info) => {
-                  if (Math.abs(info.offset.x) > 100) deleteConnection(i);
+                  if (Math.abs(info.offset.x) > 100) deleteConnection(c._id);
                 }}
                 initial={{ opacity: 0, x: -50 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -101,10 +97,10 @@ export default function RecentActivity({ sessions = [], connections = [] }) {
                   </span>
                 </div>
 
-                {/* ❌ Delete button (optional for desktop) */}
                 <button
-                  onClick={() => deleteConnection(i)}
+                  onClick={() => deleteConnection(c._id)}
                   className="opacity-0 group-hover:opacity-100 transition text-red-500 hover:text-red-700"
+                  aria-label="Dismiss"
                 >
                   <XCircle size={20} />
                 </button>
@@ -114,14 +110,14 @@ export default function RecentActivity({ sessions = [], connections = [] }) {
 
           {/* 🔹 Sessions with Swipe-to-Delete */}
           <AnimatePresence>
-            {sortedSessions.slice(0, 3).map((s, i) => (
+            {sortedSessions.slice(0, 3).map((s) => (
               <motion.li
-                key={`sess-${i}`}
-                className="group p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 flex items-center justify-between space-x-3 relative"
+                key={`sess-${s._id}`}
+                className="group p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 flex items-center justify-between space-x-3 relative"
                 drag="x"
                 dragConstraints={{ left: 0, right: 0 }}
                 onDragEnd={(e, info) => {
-                  if (Math.abs(info.offset.x) > 100) deleteSession(i);
+                  if (Math.abs(info.offset.x) > 100) deleteSession(s._id);
                 }}
                 initial={{ opacity: 0, x: -50 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -129,7 +125,7 @@ export default function RecentActivity({ sessions = [], connections = [] }) {
                 transition={{ duration: 0.3 }}
               >
                 <div className="flex items-center space-x-3 flex-1">
-                  {s.completed ? (
+                  {s.status === "completed" ? (
                     <CalendarCheck size={18} className="text-green-500" />
                   ) : (
                     <Clock size={18} className="text-yellow-500" />
@@ -144,10 +140,10 @@ export default function RecentActivity({ sessions = [], connections = [] }) {
                   </div>
                 </div>
 
-                {/* ❌ Delete button (optional for desktop) */}
                 <button
-                  onClick={() => deleteSession(i)}
+                  onClick={() => deleteSession(s._id)}
                   className="opacity-0 group-hover:opacity-100 transition text-red-500 hover:text-red-700"
+                  aria-label="Dismiss"
                 >
                   <XCircle size={20} />
                 </button>

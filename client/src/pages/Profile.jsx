@@ -4,7 +4,7 @@ import Cropper from "react-easy-crop";
 import { getAvatarUrl, handleAvatarError } from "../utils/avatarUrl";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
-import { Edit3, Trash2, Star, Calendar, BookOpen, Award, CheckCircle, Mail, MapPin, X, Crop } from "lucide-react";
+import { Edit3, Trash2, Star, Calendar, BookOpen, Award, CheckCircle, Mail, MapPin, X, Crop, Plus } from "lucide-react";
 
 // ─────────────────────────────────────────────
 // Helper: draws the cropped area onto a canvas and returns a Blob
@@ -125,6 +125,58 @@ export default function Profile() {
   const [selectedFile, setSelectedFile] = useState(null);   // cropped Blob to upload
   const [cropSrc,      setCropSrc]      = useState(null);   // original data-URL for cropper
   const [showCropper,  setShowCropper]  = useState(false);
+  const [teachInput,   setTeachInput]   = useState("");
+  const [learnInput,   setLearnInput]   = useState("");
+  const [saving,       setSaving]       = useState(false);
+
+  const SUGGESTED_SKILLS = ["Python", "React", "JavaScript", "UI/UX Design", "Spanish", "Public Speaking"];
+  const AVAILABILITY_PRESETS = [
+    "Mon-Fri Morning",
+    "Mon-Fri Afternoon",
+    "Mon-Fri Evening",
+    "Weekends Morning",
+    "Weekends Afternoon",
+    "Weekends Evening",
+  ];
+
+  const addSkillTag = (field, rawValue) => {
+    const items = rawValue
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (items.length === 0) return;
+    setFormData((prev) => {
+      const existing = Array.isArray(prev[field]) ? prev[field] : [];
+      const existingLower = new Set(existing.map((s) => s.toLowerCase()));
+      const merged = [...existing];
+      items.forEach((item) => {
+        if (!existingLower.has(item.toLowerCase())) {
+          merged.push(item);
+          existingLower.add(item.toLowerCase());
+        }
+      });
+      return { ...prev, [field]: merged };
+    });
+  };
+
+  const removeSkillTag = (field, index) => {
+    setFormData((prev) => ({
+      ...prev,
+      [field]: (prev[field] || []).filter((_, i) => i !== index),
+    }));
+  };
+
+  const toggleAvailabilityPreset = (preset) => {
+    const current = (formData.availability || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const exists = current.some((c) => c.toLowerCase() === preset.toLowerCase());
+    const next = exists
+      ? current.filter((c) => c.toLowerCase() !== preset.toLowerCase())
+      : [...current, preset];
+    setFormData((prev) => ({ ...prev, availability: next.join(", ") }));
+  };
 
   // ── Fetch profile ──────────────────────────
   const fetchProfile = async () => {
@@ -207,6 +259,8 @@ export default function Profile() {
 
   // ── Save Profile ───────────────────────────
   const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
     try {
       let res;
       // Convert availability string to array of slot objects before sending
@@ -291,6 +345,8 @@ export default function Profile() {
     } catch (err) {
       console.error("Failed to update profile", err);
       toast.error(err.response?.data?.error || err.response?.data?.message || "Failed to update profile!");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -401,7 +457,7 @@ export default function Profile() {
           >
             <Edit3 size={15} /> Edit Profile
           </button>
-          {user.profilePicture && (
+          {user.profilePicture && user.profilePicture !== "/default-avatar.png" && (
             <button onClick={deleteProfilePicture} className="btn btn-danger btn-md w-full">
               <Trash2 size={15} /> Delete Picture
             </button>
@@ -570,59 +626,167 @@ export default function Profile() {
                   />
                 </div>
 
-                {/* Skills to Teach */}
+                {/* Skills to Teach (Interactive Chips) */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-                    Skills I Can Teach (comma separated)
+                    Skills I Can Teach
                   </label>
-                  <input
-                    name="skillsToTeach"
-                    value={formData.skillsToTeach?.join(", ") || ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        skillsToTeach: e.target.value
-                          .split(",")
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      })
-                    }
-                    className="input"
-                  />
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {(formData.skillsToTeach || []).map((skill, idx) => (
+                      <span
+                        key={idx}
+                        className="badge-brand inline-flex items-center gap-1 pr-1.5"
+                      >
+                        {skill}
+                        <button
+                          type="button"
+                          onClick={() => removeSkillTag("skillsToTeach", idx)}
+                          className="hover:text-red-500 rounded-full p-0.5"
+                          aria-label={`Remove ${skill}`}
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      value={teachInput}
+                      onChange={(e) => setTeachInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === ",") {
+                          e.preventDefault();
+                          addSkillTag("skillsToTeach", teachInput);
+                          setTeachInput("");
+                        }
+                      }}
+                      placeholder="Type a skill and press Enter"
+                      className="input"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addSkillTag("skillsToTeach", teachInput);
+                        setTeachInput("");
+                      }}
+                      className="btn btn-secondary btn-md shrink-0"
+                    >
+                      <Plus size={15} /> Add
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {SUGGESTED_SKILLS.filter(
+                      (s) => !(formData.skillsToTeach || []).some((t) => t.toLowerCase() === s.toLowerCase())
+                    ).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => addSkillTag("skillsToTeach", s)}
+                        className="text-[11px] px-2 py-0.5 rounded-full border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-brand-400 hover:text-brand-600 transition-colors"
+                      >
+                        + {s}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {/* Skills to Learn */}
+                {/* Skills to Learn (Interactive Chips) */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-                    Skills I Want to Learn (comma separated)
+                    Skills I Want to Learn
                   </label>
-                  <input
-                    name="skillsToLearn"
-                    value={formData.skillsToLearn?.join(", ") || ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        skillsToLearn: e.target.value
-                          .split(",")
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      })
-                    }
-                    className="input"
-                  />
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {(formData.skillsToLearn || []).map((skill, idx) => (
+                      <span
+                        key={idx}
+                        className="badge-green inline-flex items-center gap-1 pr-1.5"
+                      >
+                        {skill}
+                        <button
+                          type="button"
+                          onClick={() => removeSkillTag("skillsToLearn", idx)}
+                          className="hover:text-red-500 rounded-full p-0.5"
+                          aria-label={`Remove ${skill}`}
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      value={learnInput}
+                      onChange={(e) => setLearnInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === ",") {
+                          e.preventDefault();
+                          addSkillTag("skillsToLearn", learnInput);
+                          setLearnInput("");
+                        }
+                      }}
+                      placeholder="Type a skill and press Enter"
+                      className="input"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addSkillTag("skillsToLearn", learnInput);
+                        setLearnInput("");
+                      }}
+                      className="btn btn-secondary btn-md shrink-0"
+                    >
+                      <Plus size={15} /> Add
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {SUGGESTED_SKILLS.filter(
+                      (s) => !(formData.skillsToLearn || []).some((t) => t.toLowerCase() === s.toLowerCase())
+                    ).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => addSkillTag("skillsToLearn", s)}
+                        className="text-[11px] px-2 py-0.5 rounded-full border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-emerald-400 hover:text-emerald-600 transition-colors"
+                      >
+                        + {s}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {/* Availability */}
+                {/* Availability (Clickable Presets + Custom) */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-                    Availability (e.g. "Mon-Fri Afternoon, Weekends Evening")
+                    Availability
                   </label>
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {AVAILABILITY_PRESETS.map((preset) => {
+                      const active = (formData.availability || "")
+                        .toLowerCase()
+                        .includes(preset.toLowerCase());
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => toggleAvailabilityPreset(preset)}
+                          className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
+                            active
+                              ? "bg-brand-600 text-white border-brand-600"
+                              : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-brand-400"
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <input
                     name="availability"
                     value={formData.availability || ""}
                     onChange={(e) =>
                       setFormData({ ...formData, availability: e.target.value })
                     }
+                    placeholder="e.g. Mon-Fri Afternoon, Weekends Evening"
                     className="input"
                   />
                 </div>
@@ -630,8 +794,12 @@ export default function Profile() {
 
               {/* Sidebar Action Buttons */}
               <div className="p-6 border-t border-gray-200 dark:border-gray-800 flex gap-3">
-                <button onClick={handleSave} className="btn btn-primary btn-md flex-1">
-                  Save Changes
+                <button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="btn btn-primary btn-md flex-1 disabled:opacity-60"
+                >
+                  {saving ? "Saving…" : "Save Changes"}
                 </button>
                 <button
                   onClick={() => setShowSidebar(false)}

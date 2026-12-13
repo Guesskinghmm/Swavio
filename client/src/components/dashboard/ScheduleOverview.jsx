@@ -25,11 +25,11 @@ export default function ScheduleOverview({ sessions }) {
   };
 
   return (
-    <div className="bg-white dark:bg-gray-800 p-5 rounded-lg shadow relative overflow-hidden">
+    <div className="card card-p relative overflow-hidden">
       {/* Decorative circle */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-400/10 rounded-full blur-3xl"></div>
+      <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-400/10 rounded-full blur-3xl pointer-events-none"></div>
 
-      <h2 className="text-lg font-semibold mb-3 flex items-center text-gray-900 dark:text-gray-100">
+      <h2 className="section-heading mb-3 flex items-center">
         <CalendarCheck size={18} className="text-purple-500 mr-2" />
         Schedule Overview
       </h2>

@@ -153,6 +153,18 @@ io.on("connection", (socket) => {
     }
   });
 
+  socket.on("typing", ({ senderId, receiverId }) => {
+    if (receiverId) {
+      io.to(receiverId.toString()).emit("typing", { senderId });
+    }
+  });
+
+  socket.on("stopTyping", ({ senderId, receiverId }) => {
+    if (receiverId) {
+      io.to(receiverId.toString()).emit("stopTyping", { senderId });
+    }
+  });
+
   socket.on("disconnect", () => {
     for (const key in onlineUsers) {
       if (onlineUsers[key] === socket.id) {

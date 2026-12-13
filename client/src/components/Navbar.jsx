@@ -107,7 +107,7 @@ export default function Navbar() {
         {/* Logo */}
         <button
           onClick={() => navigate("/")}
-          className="flex items-center gap-2.5 focus:outline-none"
+          className="flex items-center gap-2.5 focus:outline-none shrink-0"
         >
           <img src={logo} alt="Swavio" className="w-8 h-8 object-contain" />
           <span
@@ -120,6 +120,37 @@ export default function Navbar() {
           </span>
         </button>
 
+        {/* Desktop Primary Nav Links (1-click navigation) */}
+        {token && (
+          <div className="hidden lg:flex items-center gap-1">
+            {[
+              { to: "/dashboard", label: "Dashboard" },
+              { to: "/matchmaking", label: "Matches" },
+              { to: "/connections", label: "Connections" },
+              { to: "/chat", label: "Messages" },
+              { to: "/sessions", label: "Sessions" },
+              { to: "/quizzes", label: "Quizzes" },
+            ].map((item) => {
+              const active =
+                location.pathname === item.to ||
+                (item.to !== "/dashboard" && location.pathname.startsWith(item.to));
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`px-3 py-1.5 rounded-xl text-sm font-medium transition-colors ${
+                    active
+                      ? "bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400"
+                      : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
+        )}
+
         {/* Right section */}
         <div className="flex items-center gap-1">
           {token ? (
@@ -128,6 +159,7 @@ export default function Navbar() {
                 onClick={() => navigate("/users")}
                 className="btn-ghost btn-md rounded-xl"
                 aria-label="Search users"
+                title="Find People"
               >
                 <Search size={18} />
               </button>
@@ -136,22 +168,20 @@ export default function Navbar() {
 
               <ThemeToggle />
 
-              {user && (
-                <button
-                  onClick={() => setDrawerOpen(true)}
-                  className="flex items-center gap-2 ml-1 pl-2 pr-3 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                >
-                  <img
-                    src={getAvatarUrl(user.profilePicture)}
-                    onError={handleAvatarError}
-                    alt="Profile"
-                    className="w-8 h-8 rounded-full object-cover border border-gray-200 dark:border-gray-700"
-                  />
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-200 hidden sm:block">
-                    {user?.fullName?.split(" ")[0] || "Account"}
-                  </span>
-                </button>
-              )}
+              <button
+                onClick={() => setDrawerOpen(true)}
+                className="flex items-center gap-2 ml-1 pl-2 pr-3 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              >
+                <img
+                  src={getAvatarUrl(user?.profilePicture)}
+                  onError={handleAvatarError}
+                  alt="Profile"
+                  className="w-8 h-8 rounded-full object-cover border border-gray-200 dark:border-gray-700"
+                />
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-200 hidden sm:block">
+                  {user?.fullName?.split(" ")[0] || "Menu"}
+                </span>
+              </button>
             </>
           ) : (
             <>

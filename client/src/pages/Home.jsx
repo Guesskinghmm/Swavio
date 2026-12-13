@@ -128,7 +128,7 @@ export default function Home() {
                 Go to Dashboard
               </Link>
             ) : (
-              <Link to="/login" className="btn btn-primary btn-lg">
+              <Link to="/register" className="btn btn-primary btn-lg">
                 Get Started
               </Link>
             )}
@@ -322,7 +322,7 @@ export default function Home() {
                   Go to Dashboard
                 </Link>
               ) : (
-                <Link to="/login" className="btn btn-primary btn-lg">
+                <Link to="/register" className="btn btn-primary btn-lg">
                   Get Started
                 </Link>
               )}

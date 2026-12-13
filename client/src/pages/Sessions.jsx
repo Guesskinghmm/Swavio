@@ -48,6 +48,7 @@ export default function Sessions() {
   const [feedback, setFeedback] = useState("");
   const [saving, setSaving] = useState(false); // ✅ Prevents double-submit
   const [completing, setCompleting] = useState(false); // ✅ Prevents double-submit on completion
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
 
   // Fetch partners from established connections
   const fetchStudents = async () => {
@@ -152,12 +153,14 @@ export default function Sessions() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("⚠️ Are you sure you want to delete this session?")) return;
     try {
       await api.delete(`/api/sessions/${id}`);
+      setDeleteTargetId(null);
+      toast.success("Session deleted.");
       fetchSessions();
     } catch (err) {
       console.error("❌ Error deleting session", err);
+      toast.error("Failed to delete session.");
     }
   };
 
@@ -346,7 +349,7 @@ export default function Sessions() {
         sessions={pendingSessions}
         userId={userId}
         onEdit={handleEdit}
-        onDelete={handleDelete}
+        onDelete={setDeleteTargetId}
         onMarkComplete={setShowModal}
         setSelectedSession={setSelectedSession}
       />
@@ -430,6 +433,34 @@ export default function Sessions() {
           </div>
         </div>
       )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteTargetId && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 px-4">
+          <div className="card card-p max-w-sm w-full space-y-4">
+            <h3 className="text-base font-bold text-gray-900 dark:text-white">
+              Delete Session?
+            </h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              This will permanently cancel and remove this scheduled session.
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => setDeleteTargetId(null)}
+                className="btn btn-secondary btn-sm"
+              >
+                Keep Session
+              </button>
+              <button
+                onClick={() => handleDelete(deleteTargetId)}
+                className="btn btn-danger btn-sm"
+              >
+                Delete Session
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -496,7 +527,7 @@ function Section({
                 </div>
                 
                 {session.notes && (
-                  <p className="text-xs text-gray-450 dark:text-gray-500 italic mt-1 pl-4 border-l border-gray-200 dark:border-gray-800">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 italic mt-1 pl-4 border-l border-gray-200 dark:border-gray-800">
                     "{session.notes}"
                   </p>
                 )}

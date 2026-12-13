@@ -34,7 +34,7 @@ export default function Leaderboard() {
   // Helper to determine rank styling
   const getRankBadgeClass = (index) => {
     if (index === 0) return "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300";
-    if (index === 1) return "bg-gray-150 text-gray-800 dark:bg-gray-800/40 dark:text-gray-300";
+    if (index === 1) return "bg-gray-200 text-gray-800 dark:bg-gray-800 dark:text-gray-300";
     if (index === 2) return "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300";
     return "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400";
   };
@@ -69,7 +69,7 @@ export default function Leaderboard() {
             <p className="text-sm">No leaderboard data yet. Be the first to take a quiz!</p>
           </div>
         ) : (
-          <div className="divide-y divide-gray-150 dark:divide-gray-800">
+          <div className="divide-y divide-gray-200 dark:divide-gray-800">
             {/* Table Header Row */}
             <div className="hidden sm:grid grid-cols-12 gap-4 px-6 py-3.5 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider bg-gray-50/50 dark:bg-gray-900/20">
               <div className="col-span-2">Rank</div>
@@ -88,7 +88,7 @@ export default function Leaderboard() {
                   className={`grid grid-cols-12 gap-4 items-center px-6 py-4 transition-colors ${
                     isCurrentUser
                       ? "bg-brand-50/40 dark:bg-brand-900/10 font-semibold"
-                      : "hover:bg-gray-50/40 dark:hover:bg-gray-850/20"
+                      : "hover:bg-gray-50/60 dark:hover:bg-gray-800/40"
                   }`}
                 >
                   {/* Rank */}

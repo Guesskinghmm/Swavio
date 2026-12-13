@@ -15,6 +15,7 @@ import {
   ChevronDown,
   MessageSquare,
   ArrowLeft,
+  Loader2,
 } from "lucide-react";
 import { socket } from "../socket";
 import VideoCall from "./VideoCall";
@@ -26,7 +27,7 @@ function formatTime(date) {
   return new Date(date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-function FilePreviewMessage({ fileUrl, mimeType }) {
+function FilePreviewMessage({ fileUrl, mimeType, onImageClick }) {
   // Cloudinary URLs are absolute; legacy /uploads/… need the API prefix
   const API_URL = process.env.REACT_APP_API_URL || "";
   const fullUrl = fileUrl.startsWith("http") ? fileUrl : `${API_URL}${fileUrl}`;
@@ -43,7 +44,8 @@ function FilePreviewMessage({ fileUrl, mimeType }) {
       <img
         src={fullUrl}
         alt="attachment"
-        className="max-w-xs rounded-lg border border-white/20 mb-1"
+        onClick={() => onImageClick?.(fullUrl)}
+        className="max-w-xs rounded-lg border border-white/20 mb-1 cursor-zoom-in hover:opacity-95 transition-opacity"
         onError={(e) => { e.currentTarget.style.display = "none"; }}
       />
     );
@@ -134,10 +136,14 @@ export default function Chat() {
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [sending, setSending] = useState(false);
   const [onlineUserIds, setOnlineUserIds] = useState(new Set());
+  const [partnerTyping, setPartnerTyping] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState(null);
 
   const fileInputRef = useRef();
   const chatEndRef = useRef();
   const chatScrollRef = useRef();
+  const typingTimeoutRef = useRef(null);
 
   // Fetch current user details
   useEffect(() => {
@@ -265,15 +271,32 @@ export default function Chat() {
       setOnlineUserIds(new Set(ids || []));
     };
 
+    const handleTyping = ({ senderId }) => {
+      if (activeChatUser && senderId === activeChatUser._id) {
+        setPartnerTyping(true);
+      }
+    };
+
+    const handleStopTyping = ({ senderId }) => {
+      if (activeChatUser && senderId === activeChatUser._id) {
+        setPartnerTyping(false);
+      }
+    };
+
     socket.on("receiveMessage", handleReceiveMessage);
     socket.on("call-ended",     handleCallEnded);
     socket.on("onlineUsers",    handleOnlineUsers);
+    socket.on("typing",         handleTyping);
+    socket.on("stopTyping",     handleStopTyping);
     socket.emit("getOnlineUsers");
 
     return () => {
+      setPartnerTyping(false);
       socket.off("receiveMessage", handleReceiveMessage);
       socket.off("call-ended",     handleCallEnded);
       socket.off("onlineUsers",    handleOnlineUsers);
+      socket.off("typing",         handleTyping);
+      socket.off("stopTyping",     handleStopTyping);
     };
   }, [activeChatUser, userId, fetchNotifications, markMessagesAsReadFn]);
 
@@ -307,6 +330,7 @@ export default function Chat() {
     try {
       const res = await api.post(`/api/messages`, formData);
       socket.emit("sendMessage", res.data);
+      socket.emit("stopTyping", { senderId: userId, receiverId: activeChatUser._id });
       setMessages((prev) => [...prev, res.data]);
       setMessage("");
       setSelectedFile(null);
@@ -325,9 +349,22 @@ export default function Chat() {
     try {
       await api.delete(`/api/messages/${userId}/${activeChatUser._id}`);
       setMessages([]);
+      setConfirmClear(false);
+      toast.success("Chat cleared.");
     } catch (err) {
       console.error("Clear chat error:", err);
+      toast.error("Failed to clear chat.");
     }
+  };
+
+  const handleMessageInput = (e) => {
+    setMessage(e.target.value);
+    if (!activeChatUser?._id) return;
+    socket.emit("typing", { senderId: userId, receiverId: activeChatUser._id });
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => {
+      socket.emit("stopTyping", { senderId: userId, receiverId: activeChatUser._id });
+    }, 1500);
   };
 
   const handleEmojiClick = (emojiData) => {
@@ -409,7 +446,7 @@ export default function Chat() {
                     src={getAvatarUrl(otherUser.profilePicture)}
                     onError={handleAvatarError}
                     alt={otherUser.fullName}
-                    className="w-10 h-10 rounded-full object-cover border border-gray-150 dark:border-gray-700"
+                    className="w-10 h-10 rounded-full object-cover border border-gray-200 dark:border-gray-700"
                   />
                   <div className="flex-1 min-w-0">
                     <p className={`text-sm font-semibold truncate ${
@@ -466,12 +503,16 @@ export default function Chat() {
                   <p className="text-xs text-gray-400 dark:text-gray-500 flex items-center gap-1.5">
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        onlineUserIds.has(activeChatUser._id)
+                        partnerTyping || onlineUserIds.has(activeChatUser._id)
                           ? "bg-emerald-500"
                           : "bg-gray-300 dark:bg-gray-600"
                       }`}
                     />
-                    {onlineUserIds.has(activeChatUser._id) ? "Active now" : "Offline"}
+                    {partnerTyping
+                      ? "typing…"
+                      : onlineUserIds.has(activeChatUser._id)
+                      ? "Active now"
+                      : "Offline"}
                   </p>
                 </div>
               </div>
@@ -485,7 +526,7 @@ export default function Chat() {
                   <Video size={18} />
                 </button>
                 <button
-                  onClick={clearChat}
+                  onClick={() => setConfirmClear(true)}
                   className="btn-ghost btn-sm rounded-lg text-gray-500 dark:text-gray-400 hover:text-red-500"
                   title="Clear chat"
                 >
@@ -507,7 +548,7 @@ export default function Chat() {
                 if (isSystem) {
                   return (
                     <div key={i} className="flex justify-center">
-                      <span className="text-xs text-gray-450 dark:text-gray-500 px-3 py-1 bg-gray-100 dark:bg-gray-800 rounded-full">
+                      <span className="text-xs text-gray-500 dark:text-gray-400 px-3 py-1 bg-gray-100 dark:bg-gray-800 rounded-full">
                         {msg.text}
                       </span>
                     </div>
@@ -526,11 +567,17 @@ export default function Chat() {
                       className={`max-w-xs sm:max-w-md rounded-2xl px-3.5 py-2.5 text-sm break-words ${
                         isMine
                           ? "bg-brand-600 text-white rounded-br-sm"
-                          : "bg-white dark:bg-gray-850 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-800 rounded-bl-sm"
+                          : "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700 rounded-bl-sm"
                       }`}
                       style={{ boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }}
                     >
-                      {msg.fileUrl && <FilePreviewMessage fileUrl={msg.fileUrl} mimeType={msg.mimeType} />}
+                      {msg.fileUrl && (
+                        <FilePreviewMessage
+                          fileUrl={msg.fileUrl}
+                          mimeType={msg.mimeType}
+                          onImageClick={setLightboxUrl}
+                        />
+                      )}
                       {msg.text && <MessageContent text={msg.text} isMine={isMine} />}
                       <p className={`text-[10px] mt-1 text-right ${isMine ? "text-white/60" : "text-gray-400 dark:text-gray-500"}`}>
                         {formatTime(msg.createdAt)}
@@ -553,7 +600,7 @@ export default function Chat() {
                     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
                     setIsAtBottom(true);
                   }}
-                  className="absolute bottom-24 right-6 w-9 h-9 bg-white dark:bg-gray-800 border border-gray-250 dark:border-gray-700 rounded-full flex items-center justify-center shadow-float z-10"
+                  className="absolute bottom-24 right-6 w-9 h-9 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full flex items-center justify-center shadow-float z-10"
                 >
                   <ChevronDown size={16} className="text-gray-500" />
                 </motion.button>
@@ -577,7 +624,7 @@ export default function Chat() {
             {/* Input bar */}
             <div className="shrink-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 px-4 py-3">
               {selectedFile && (
-                <div className="flex items-center gap-2 mb-2 text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-805 rounded-lg px-3 py-2">
+                <div className="flex items-center gap-2 mb-2 text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 rounded-lg px-3 py-2">
                   <Paperclip size={13} />
                   <span className="flex-1 truncate">{selectedFile.name}</span>
                   <button
@@ -606,7 +653,7 @@ export default function Chat() {
                   className="flex-1 min-w-0 px-4 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-xl border border-transparent focus:outline-none focus:border-brand-400 focus:bg-white dark:focus:bg-gray-700 transition-colors placeholder-gray-400 disabled:opacity-60 disabled:cursor-not-allowed"
                   placeholder="Write a message…"
                   value={message}
-                  onChange={(e) => setMessage(e.target.value)}
+                  onChange={handleMessageInput}
                   onKeyDown={handleKeyDown}
                 />
 
@@ -631,10 +678,59 @@ export default function Chat() {
                   className="btn btn-primary btn-sm rounded-xl shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                   aria-label="Send"
                 >
-                  <Send size={16} />
+                  {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
                 </button>
               </div>
             </div>
+
+            {/* Clear Chat Confirmation Modal */}
+            {confirmClear && (
+              <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 px-4">
+                <div className="card card-p max-w-sm w-full space-y-4">
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Clear Conversation?
+                  </h3>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    This will permanently delete all messages in your chat with {activeChatUser.fullName}.
+                  </p>
+                  <div className="flex gap-2 justify-end">
+                    <button
+                      onClick={() => setConfirmClear(false)}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={clearChat}
+                      className="btn btn-danger btn-sm"
+                    >
+                      Clear Chat
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Image Lightbox Modal */}
+            {lightboxUrl && (
+              <div
+                onClick={() => setLightboxUrl(null)}
+                className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 cursor-zoom-out"
+              >
+                <button
+                  onClick={() => setLightboxUrl(null)}
+                  className="absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20"
+                  aria-label="Close preview"
+                >
+                  <X size={20} />
+                </button>
+                <img
+                  src={lightboxUrl}
+                  alt="Full preview"
+                  className="max-w-full max-h-[85vh] rounded-xl shadow-2xl object-contain"
+                />
+              </div>
+            )}
 
             {/* Video Call Modal */}
             {showCall && (

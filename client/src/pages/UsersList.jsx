@@ -68,7 +68,7 @@ export default function UsersList() {
           {displayedUsers.map((user) => (
             <div
               key={user._id}
-              className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-5 flex flex-col items-center text-center transition-transform transform hover:scale-[1.02] hover:shadow-xl"
+              className="card card-p flex flex-col items-center text-center"
             >
               <img
                 src={getAvatarUrl(user.profilePicture)}

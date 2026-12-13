@@ -278,7 +278,7 @@ export default function QuizAttempt() {
                     className={`flex items-center gap-3 cursor-pointer border rounded-xl px-4 py-3 transition-colors ${
                       selected
                         ? "border-brand-500 bg-brand-50/50 dark:bg-brand-900/10"
-                        : "border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/20 hover:bg-gray-100/50 dark:hover:bg-gray-850"
+                        : "border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/20 hover:bg-gray-100/50 dark:hover:bg-gray-800"
                     }`}
                   >
                     <input

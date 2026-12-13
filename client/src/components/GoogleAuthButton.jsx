@@ -125,7 +125,7 @@ export default function GoogleAuthButton({ text = "Continue with Google" }) {
         type="button"
         onClick={handleGoogleClick}
         disabled={loading}
-        className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-850 hover:bg-gray-50 dark:hover:bg-gray-800 text-sm font-medium text-gray-700 dark:text-gray-200 shadow-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+        className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 shadow-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {loading ? (
           <Loader2 size={16} className="animate-spin text-brand-500" />
