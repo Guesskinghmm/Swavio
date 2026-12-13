@@ -22,6 +22,9 @@ const sessionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+sessionSchema.index({ status: 1, reminderSent: 1, date: 1 });
+sessionSchema.index({ teacherId: 1, date: 1 });
+sessionSchema.index({ studentId: 1, date: 1 });
 sessionSchema.index({ teacherId: 1, studentId: 1 });
 sessionSchema.index({ date: 1 });
 

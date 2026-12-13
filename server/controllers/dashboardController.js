@@ -11,16 +11,22 @@ export const getDashboardData = async (req, res) => {
       return res.status(403).json({ message: "Forbidden: Cannot view another user's dashboard." });
     }
 
-    const user = await User.findById(userId).select("-password");
+    const [user, sessions, rawConnections] = await Promise.all([
+      User.findById(userId).select("-password -ratingsReceived").lean(),
+      Session.find({
+        $or: [{ teacherId: userId }, { studentId: userId }],
+      })
+        .sort({ date: -1 })
+        .limit(50)
+        .lean(),
+      Connection.find({
+        $or: [{ user1: userId }, { user2: userId }],
+      })
+        .populate("user1 user2", "fullName profilePicture")
+        .lean(),
+    ]);
+
     if (!user) return res.status(404).json({ message: "User not found" });
-
-    const sessions = await Session.find({
-      $or: [{ teacherId: userId }, { studentId: userId }],
-    }).sort({ date: -1 });
-
-    const rawConnections = await Connection.find({
-      $or: [{ user1: userId }, { user2: userId }],
-    }).populate("user1 user2", "fullName profilePicture");
 
     const connections = rawConnections
       .map((c) => {

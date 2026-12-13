@@ -13,7 +13,11 @@ router.get("/:userId", protect, async (req, res) => {
       return res.status(403).json({ message: "Forbidden: Cannot view another user's notifications." });
     }
 
-    const notifications = await Notification.find({ user: userId }).sort({ createdAt: -1 });
+    const limit = Math.min(Number(req.query.limit) || 50, 100);
+    const notifications = await Notification.find({ user: userId })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
     res.json(notifications);
   } catch (err) {
     console.error("Error fetching notifications:", err.message);

@@ -67,13 +67,18 @@ export const getMessages = async (req, res) => {
   }
 
   try {
+    const limit = Math.min(Number(req.query.limit) || 200, 500);
+    // Fetch the most recent `limit` messages via createdAt index, then restore chronological order
     const messages = await Message.find({
       $or: [
         { senderId, receiverId },
         { senderId: receiverId, receiverId: senderId },
       ],
-    }).sort({ createdAt: 1 });
-    res.json(messages);
+    })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+    res.json(messages.reverse());
   } catch (err) {
     console.error('getMessages error:', err.message);
     res.status(500).json({ message: 'Fetch failed' });

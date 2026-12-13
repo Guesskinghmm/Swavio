@@ -50,7 +50,7 @@ export const getUserById = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id))
       return res.status(400).json({ message: "Invalid user ID" });
 
-    const user = await User.findById(id).select("-password");
+    const user = await User.findById(id).select("-password -ratingsReceived").lean();
     if (!user) return res.status(404).json({ message: "User not found" });
 
     res.json(user);
@@ -66,20 +66,21 @@ export const getUserProfile = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.userId))
       return res.status(400).json({ error: "Invalid userId format" });
 
-    const user = await User.findById(req.params.userId).select("-password");
+    const [user, sessionCount] = await Promise.all([
+      User.findById(req.params.userId).select("-password -ratingsReceived").lean(),
+      Session.countDocuments({
+        $or: [{ teacherId: req.params.userId }, { studentId: req.params.userId }],
+      }),
+    ]);
     if (!user) return res.status(404).json({ message: "User not found" });
-
-    const sessionCount = await Session.countDocuments({
-      $or: [{ teacherId: req.params.userId }, { studentId: req.params.userId }],
-    });
 
     const { badges, achievementLevel } = getBadgeData(
       sessionCount, user.skillsToTeach, user.skillsToLearn, user.rating
     );
 
     res.json({
-      ...user.toObject(),
-      sessionCount:    user.sessionsTaught + user.sessionsLearned,
+      ...user,
+      sessionCount:    (user.sessionsTaught || 0) + (user.sessionsLearned || 0),
       sessionsTaught:  user.sessionsTaught,
       sessionsLearned: user.sessionsLearned,
       badges,
@@ -91,13 +92,16 @@ export const getUserProfile = async (req, res) => {
   }
 };
 
-// ✅ Get All Users (for search page) — no auth required
+// ✅ Get All Users (for search page) — bounded with lean()
 export const getAllUsers = async (req, res) => {
   try {
+    const limit = Math.min(Number(req.query.limit) || 100, 200);
     const users = await User.find(
       {},
       "_id fullName bio skillsToTeach rating profilePicture"
-    );
+    )
+      .limit(limit)
+      .lean();
     res.json(users);
   } catch (err) {
     console.error("❌ Error fetching users:", err.message);

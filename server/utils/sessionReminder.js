@@ -29,7 +29,9 @@ export const scheduleSessionReminders = (io) => {
         status: "pending",
         reminderSent: { $ne: true },
         date: { $gte: minWindow, $lte: maxWindow },
-      });
+      })
+        .select("_id teacherId studentId skill date")
+        .lean();
 
       for (const session of sessions) {
         // Atomic claim: only one server instance can claim this session
@@ -48,19 +50,20 @@ export const scheduleSessionReminders = (io) => {
 
         const msg = `⏰ Reminder: Your session on "${session.skill}" starts at ${timeStr}`;
 
-        const teacherNotif = await Notification.create({
-          user: session.teacherId,
-          type: "reminder",
-          message: msg,
-          link: "/sessions",
-        });
-
-        const studentNotif = await Notification.create({
-          user: session.studentId,
-          type: "reminder",
-          message: msg,
-          link: "/sessions",
-        });
+        const [teacherNotif, studentNotif] = await Promise.all([
+          Notification.create({
+            user: session.teacherId,
+            type: "reminder",
+            message: msg,
+            link: "/sessions",
+          }),
+          Notification.create({
+            user: session.studentId,
+            type: "reminder",
+            message: msg,
+            link: "/sessions",
+          }),
+        ]);
 
         if (io) {
           io.to(session.teacherId.toString()).emit("notification", teacherNotif);

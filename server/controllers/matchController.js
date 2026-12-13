@@ -14,13 +14,16 @@ export const findMatches = async (req, res) => {
   }
 
   try {
-    const currentUser = await User.findById(userId);
-    if (!currentUser) return res.status(404).json({ message: "User not found" });
+    const [currentUser, existingConnections] = await Promise.all([
+      User.findById(userId).select("skillsToTeach skillsToLearn").lean(),
+      Connection.find({
+        $or: [{ user1: userId }, { user2: userId }],
+      })
+        .select("user1 user2")
+        .lean(),
+    ]);
 
-    // Exclude current user AND users already connected / pending
-    const existingConnections = await Connection.find({
-      $or: [{ user1: userId }, { user2: userId }],
-    });
+    if (!currentUser) return res.status(404).json({ message: "User not found" });
 
     const excludedUserIds = new Set([userId.toString()]);
     existingConnections.forEach((c) => {
@@ -61,7 +64,10 @@ export const findMatches = async (req, res) => {
       query["availability.day"] = { $regex: normalizedAvail, $options: "i" };
     }
 
-    const matches = await User.find(query).select("-password");
+    const matches = await User.find(query)
+      .select("-password -ratingsReceived")
+      .limit(100)
+      .lean();
     res.json(matches);
   } catch (err) {
     console.error("Matchmaking error:", err.message);
@@ -171,7 +177,9 @@ export const getMyMatches = async (req, res) => {
     const matches = await Connection.find({
       status: "accepted",
       $or: [{ user1: userId }, { user2: userId }],
-    }).populate("user1 user2", "-password");
+    })
+      .populate("user1 user2", "-password -ratingsReceived")
+      .lean();
 
     const myMatches = matches
       .filter((m) => m.user1 && m.user2)

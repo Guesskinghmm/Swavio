@@ -307,3 +307,39 @@ test("Profile: JSON-stringified skill & availability arrays parse safely", () =>
   assert.deepEqual(parsed.availability, [{ day: "Weekends", time: "Evening" }]);
 });
 
+// ── 11. Database Optimization Helpers ────────────────────────────────────────
+test("DB Optimization: Leaderboard Map lookup maps names in O(N)", () => {
+  const leaderboard = [
+    { _id: "u2", totalScore: 95, quizzesTaken: 2 },
+    { _id: "u1", totalScore: 80, quizzesTaken: 2 },
+  ];
+  const users = [
+    { _id: "u1", fullName: "Alice" },
+    { _id: "u2", fullName: "Bob" },
+  ];
+
+  const userMap = new Map(users.map((u) => [u._id.toString(), u.fullName]));
+  const mapped = leaderboard.map((entry) => ({
+    userId: entry._id,
+    name: userMap.get(entry._id.toString()) || "Unknown",
+    score: entry.totalScore,
+  }));
+
+  assert.equal(mapped[0].name, "Bob");
+  assert.equal(mapped[1].name, "Alice");
+});
+
+test("DB Optimization: Bounded latest-N messages preserve chronological order", () => {
+  // Simulates DB descending sort (.sort({ createdAt: -1 }).limit(3)) then .reverse()
+  const descSlice = [
+    { _id: "m5", createdAt: 500 },
+    { _id: "m4", createdAt: 400 },
+    { _id: "m3", createdAt: 300 },
+  ];
+  const chronological = descSlice.reverse();
+  assert.deepEqual(
+    chronological.map((m) => m._id),
+    ["m3", "m4", "m5"]
+  );
+});
+

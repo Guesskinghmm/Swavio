@@ -46,8 +46,10 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-userSchema.index({ skillsToTeach: 1, skillsToLearn: 1 });
-userSchema.index({ email: 1 });
+// Separate multikey indexes (MongoDB prohibits indexing two arrays in one compound index)
+userSchema.index({ skillsToTeach: 1 });
+userSchema.index({ skillsToLearn: 1 });
+userSchema.index({ googleId: 1 }, { sparse: true });
 
 const User = mongoose.model("User", userSchema);
 export default User;

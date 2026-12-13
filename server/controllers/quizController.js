@@ -254,7 +254,7 @@ export const getLastQuiz = async (req, res) => {
     if (req.user._id.toString() !== userId.toString())
       return res.status(403).json({ error: "Forbidden: Cannot view another user's quiz result." });
 
-    const lastResult = await QuizResult.findOne({ userId }).sort({ createdAt: -1 });
+    const lastResult = await QuizResult.findOne({ userId }).sort({ createdAt: -1 }).lean();
     res.json(lastResult || null);
   } catch (err) {
     console.error("❌ Error fetching last quiz result:", err.message);
@@ -271,11 +271,14 @@ export const getUserQuizHistory = async (req, res) => {
     if (req.user._id.toString() !== userId.toString())
       return res.status(403).json({ error: "Forbidden: Cannot view another user's quiz history." });
 
-    const quizzes = await QuizResult.find({ userId })
-      .select("skill score total createdAt")
-      .sort({ createdAt: -1 });
-
-    const user = await User.findById(userId).select("fullName");
+    const [quizzes, user] = await Promise.all([
+      QuizResult.find({ userId })
+        .select("skill score total createdAt")
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean(),
+      User.findById(userId).select("fullName").lean(),
+    ]);
 
     res.json({ user: user ? user.fullName : "Unknown User", quizzes });
   } catch (err) {
@@ -293,7 +296,10 @@ export const getPendingQuizzes = async (req, res) => {
       return res.status(403).json({ error: "Forbidden: Cannot view another user's assigned quizzes." });
     }
 
-    const pending = await Quiz.find({ userId, status: "pending" }).sort({ createdAt: -1 });
+    const pending = await Quiz.find({ userId, status: "pending" })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
     res.json(pending);
   } catch (err) {
     console.error("getPendingQuizzes error:", err.message);

@@ -20,7 +20,9 @@ export const getSessions = async (req, res) => {
 
     const sessions = await Session.find({
       $or: [{ teacherId: userId }, { studentId: userId }],
-    }).sort({ date: 1 });
+    })
+      .sort({ date: 1 })
+      .lean();
     res.json(sessions);
   } catch (err) {
     console.error("getSessions error:", err.message);
@@ -40,8 +42,10 @@ export const createSession = async (req, res) => {
     if (callerId !== teacherId && callerId !== studentId)
       return res.status(403).json({ error: "Forbidden: you are not a participant in this session." });
 
-    const teacher = await User.findById(teacherId);
-    const student = await User.findById(studentId);
+    const [teacher, student] = await Promise.all([
+      User.findById(teacherId),
+      User.findById(studentId),
+    ]);
     if (!teacher || !student)
       return res.status(404).json({ error: "Teacher or Student not found" });
 
