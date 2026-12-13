@@ -133,15 +133,24 @@ export default function Leaderboard() {
                     </span>
                   </div>
 
-                  {/* History Action */}
+                  {/* History / Profile Action */}
                   <div className="col-span-4 sm:col-span-2 flex sm:justify-end mt-2 sm:mt-0">
-                    <Link
-                      to={`/quiz-history/${leader.userId}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:opacity-80 transition-opacity"
-                    >
-                      <History size={13} />
-                      View
-                    </Link>
+                    {isCurrentUser ? (
+                      <Link
+                        to={`/quiz-history/${leader.userId}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:opacity-80 transition-opacity"
+                      >
+                        <History size={13} />
+                        My History
+                      </Link>
+                    ) : (
+                      <Link
+                        to={`/profile/${leader.userId}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
+                      >
+                        Profile
+                      </Link>
+                    )}
                   </div>
                 </div>
               );

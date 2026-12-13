@@ -1,5 +1,5 @@
 import React from "react";
-import { Calendar, Star } from "lucide-react";
+import { Calendar, Star, Coins } from "lucide-react";
 import { getAvatarUrl, handleAvatarError } from "../../utils/avatarUrl";
 
 export default function WelcomeBanner({ user }) {
@@ -29,7 +29,14 @@ export default function WelcomeBanner({ user }) {
         </div>
       </div>
 
-      <div className="flex items-center gap-4 text-xs text-gray-400 dark:text-gray-500 shrink-0">
+      <div className="flex items-center gap-3 text-xs text-gray-400 dark:text-gray-500 shrink-0 flex-wrap">
+        <div
+          className="flex items-center gap-1.5 badge-brand px-2.5 py-1 rounded-full"
+          title="Earn Skill Credits by teaching; spend 1 credit on 1-way learning or swap free with Mutual Barter"
+        >
+          <Coins size={12} />
+          <span className="font-medium">{user.credits ?? 2} Credits</span>
+        </div>
         {user.rating !== undefined && (
           <div className="flex items-center gap-1.5 badge-yellow px-2.5 py-1 rounded-full">
             <Star size={12} />

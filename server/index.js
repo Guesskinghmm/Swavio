@@ -141,9 +141,13 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("video-call-invite", ({ senderId, receiverId, meetingUrl }) => {
-    if (onlineUsers[receiverId]) {
-      io.to(onlineUsers[receiverId]).emit("video-call-invite", { senderId, meetingUrl });
+  socket.on("video-call-invite", ({ senderId, senderName, receiverId, meetingUrl }) => {
+    if (receiverId) {
+      io.to(receiverId.toString()).emit("video-call-invite", {
+        senderId,
+        senderName: senderName || "A peer",
+        meetingUrl,
+      });
     }
   });
 

@@ -42,6 +42,7 @@ const userSchema = new mongoose.Schema(
 
     sessionsTaught:  { type: Number, default: 0 },
     sessionsLearned: { type: Number, default: 0 },
+    credits:         { type: Number, default: 2, min: 0 },
   },
   { timestamps: true }
 );

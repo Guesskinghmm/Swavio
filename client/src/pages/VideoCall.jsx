@@ -56,6 +56,7 @@ export default function VideoCall({ userId, receiverId, sendMessageFn, onEndCall
         // Notify the other participant via socket
         socket.emit("video-call-invite", {
           senderId:   userId,
+          senderName: localStorage.getItem("fullName") || "A peer",
           receiverId,
           meetingUrl: data.meetingUrl,
         });

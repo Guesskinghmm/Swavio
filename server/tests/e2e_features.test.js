@@ -343,3 +343,72 @@ test("DB Optimization: Bounded latest-N messages preserve chronological order", 
   );
 });
 
+// ── 12. Hybrid Skill Credits & Mutual Barter Model ───────────────────────────
+test("Sessions: Hybrid Credit and Barter models handle balances and idempotency", () => {
+  const teacher = { _id: "t1", credits: 2 };
+  const student = { _id: "s1", credits: 1 };
+  const brokeStudent = { _id: "s2", credits: 0 };
+
+  const canBook = (stu, swapMode) => {
+    const mode = swapMode === "barter" ? "barter" : "credit";
+    if (mode === "credit" && (stu.credits ?? 2) < 1) {
+      return { ok: false, status: 400 };
+    }
+    return { ok: true, mode };
+  };
+
+  assert.equal(canBook(brokeStudent, "credit").ok, false);
+  assert.equal(canBook(brokeStudent, "barter").ok, true);
+  assert.equal(canBook(student, "credit").ok, true);
+
+  const completeSwap = (sess, t, s) => {
+    if (sess.status === "completed") throw new Error("Already completed");
+    sess.status = "completed";
+    if (sess.swapMode === "credit") {
+      t.credits = (t.credits ?? 2) + 1;
+      s.credits = Math.max(0, (s.credits ?? 2) - 1);
+      sess.creditsTransferred = 1;
+    } else {
+      sess.creditsTransferred = 0;
+    }
+  };
+
+  // Credit session transfers 1 credit and prevents double-completion
+  const creditSess = { status: "pending", swapMode: "credit" };
+  completeSwap(creditSess, teacher, student);
+  assert.equal(teacher.credits, 3);
+  assert.equal(student.credits, 0);
+  assert.equal(creditSess.creditsTransferred, 1);
+  assert.throws(() => completeSwap(creditSess, teacher, student), /Already completed/);
+
+  // Barter session transfers 0 credits even when student has 0 credits
+  const barterSess = { status: "pending", swapMode: "barter" };
+  completeSwap(barterSess, teacher, brokeStudent);
+  assert.equal(teacher.credits, 3);
+  assert.equal(brokeStudent.credits, 0);
+  assert.equal(barterSess.creditsTransferred, 0);
+});
+
+test("Matchmaking: Identifies Mutual Barter vs 1-Way Credit Swap compatibility", () => {
+  const getMatchCompatibility = (currentUser, match) => {
+    const myLearn = (currentUser.skillsToLearn || []).map((s) => s.toLowerCase().trim());
+    const myTeach = (currentUser.skillsToTeach || []).map((s) => s.toLowerCase().trim());
+    const theirTeach = (match.skillsToTeach || []).map((s) => s.toLowerCase().trim());
+    const theirLearn = (match.skillsToLearn || []).map((s) => s.toLowerCase().trim());
+
+    const learnMatch = myLearn.some((s) => theirTeach.some((t) => t.includes(s) || s.includes(t)));
+    const teachMatch = myTeach.some((s) => theirLearn.some((l) => l.includes(s) || s.includes(l)));
+    return {
+      canConnect: learnMatch || teachMatch,
+      swapType: learnMatch && teachMatch ? "barter" : "credit",
+    };
+  };
+
+  const me = { skillsToTeach: ["Python"], skillsToLearn: ["Spanish"] };
+  const mutualPeer = { skillsToTeach: ["Spanish"], skillsToLearn: ["Python"] };
+  const oneWayMentor = { skillsToTeach: ["Spanish"], skillsToLearn: ["Guitar"] };
+
+  assert.deepEqual(getMatchCompatibility(me, mutualPeer), { canConnect: true, swapType: "barter" });
+  assert.deepEqual(getMatchCompatibility(me, oneWayMentor), { canConnect: true, swapType: "credit" });
+});
+

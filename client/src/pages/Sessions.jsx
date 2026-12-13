@@ -42,6 +42,8 @@ export default function Sessions() {
   
   const [editId, setEditId] = useState(null);
   const [sessionType, setSessionType] = useState("teaching");
+  const [swapMode, setSwapMode] = useState("credit");
+  const [userCredits, setUserCredits] = useState(2);
   const [showModal, setShowModal] = useState(false);
   const [selectedSession, setSelectedSession] = useState(null);
   const [rating, setRating] = useState(5);
@@ -68,8 +70,12 @@ export default function Sessions() {
 
   const fetchSessions = async () => {
     try {
-      const res = await api.get(`/api/sessions/${userId}`);
-      setSessions(res.data);
+      const [sessionsRes, userRes] = await Promise.all([
+        api.get(`/api/sessions/${userId}`),
+        api.get(`/api/users/${userId}`),
+      ]);
+      setSessions(sessionsRes.data || []);
+      setUserCredits(userRes.data?.credits ?? 2);
     } catch (err) {
       console.error("❌ Error fetching sessions", err);
     } finally {
@@ -109,6 +115,7 @@ export default function Sessions() {
       time,
       scheduledAt: selectedDateTime.toISOString(),
       notes: formData.notes,
+      swapMode,
     };
 
     try {
@@ -132,11 +139,13 @@ export default function Sessions() {
     setFormData({ skill: "", datetime: "", studentId: "", notes: "" });
     setEditId(null);
     setSessionType("teaching");
+    setSwapMode("credit");
   };
 
   const handleEdit = (session) => {
     const d = new Date(session.date);
     setSessionType(session.teacherId === userId ? "teaching" : "learning");
+    setSwapMode(session.swapMode === "barter" ? "barter" : "credit");
     
     // Format to local YYYY-MM-DDTHH:MM for datetime-local input
     const offset = d.getTimezoneOffset() * 60000;
@@ -204,21 +213,26 @@ export default function Sessions() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4 mb-8">
+      <div className="flex items-center justify-between gap-4 mb-8 flex-wrap">
         <div>
           <h1 className="page-title mb-1">My Sessions</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Schedule and manage your peer tutoring exchange sessions.
+            Schedule with Mutual Barter (0 credits) or Skill Credits (1 credit per session).
           </p>
         </div>
-        {!showForm && (
-          <button
-            onClick={() => setShowForm(true)}
-            className="btn btn-primary btn-md shrink-0 shadow-sm"
-          >
-            <Plus size={16} /> Schedule Session
-          </button>
-        )}
+        <div className="flex items-center gap-3">
+          <span className="badge-brand px-3 py-1.5 text-xs font-semibold">
+            🪙 {userCredits} Skill Credit{userCredits === 1 ? "" : "s"}
+          </span>
+          {!showForm && (
+            <button
+              onClick={() => setShowForm(true)}
+              className="btn btn-primary btn-md shrink-0 shadow-sm"
+            >
+              <Plus size={16} /> Schedule Session
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Booking Form Card */}
@@ -299,6 +313,46 @@ export default function Sessions() {
                 onChange={handleChange}
                 className="input p-3 border-gray-200 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">
+                Exchange Model
+              </label>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSwapMode("credit")}
+                  className={`p-3 rounded-xl border text-left transition-colors ${
+                    swapMode === "credit"
+                      ? "border-brand-500 bg-brand-50/60 dark:bg-brand-900/20"
+                      : "border-gray-200 dark:border-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                    🪙 Skill Credit (1 Credit)
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    Teacher earns +1 credit; student spends 1 credit on completion.
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSwapMode("barter")}
+                  className={`p-3 rounded-xl border text-left transition-colors ${
+                    swapMode === "barter"
+                      ? "border-emerald-500 bg-emerald-50/60 dark:bg-emerald-900/20"
+                      : "border-gray-200 dark:border-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                    🤝 Mutual Barter (0 Credits)
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    Direct 1-for-1 skill swap with no credits transferred.
+                  </p>
+                </button>
+              </div>
             </div>
 
             <div className="md:col-span-2">
@@ -508,6 +562,9 @@ function Section({
                   </h4>
                   <span className={isTeacher ? "badge-brand" : "badge-green"}>
                     {isTeacher ? "🧑‍🏫 Teaching" : "📚 Learning"}
+                  </span>
+                  <span className="badge-gray">
+                    {session.swapMode === "barter" ? "🤝 Mutual Barter" : "🪙 1 Credit"}
                   </span>
                 </div>
                 

@@ -44,10 +44,11 @@ router.put("/edit/:id", auth, async (req, res) => {
       return res.status(403).json({ message: "Forbidden: Cannot edit another user's profile." });
     }
 
-    // Disallow overriding password or role through quick edit
+    // Disallow overriding password, role, or credits through quick edit
     const safeUpdate = { ...req.body };
     delete safeUpdate.password;
     delete safeUpdate.role;
+    delete safeUpdate.credits;
 
     ["skillsToTeach", "skillsToLearn", "availability"].forEach((field) => {
       if (typeof safeUpdate[field] === "string") {

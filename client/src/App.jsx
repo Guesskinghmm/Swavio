@@ -1,6 +1,7 @@
-import { useEffect } from "react";
-import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Routes, Route, useLocation, useNavigate, Navigate } from "react-router-dom";
 import { Toaster, toast } from "react-hot-toast";
+import { Video, X } from "lucide-react";
 
 import Home         from "./pages/Home";
 import Login        from "./pages/Login";
@@ -10,7 +11,6 @@ import Matchmaking  from "./pages/Matchmaking";
 import Connections  from "./pages/Connections";
 import Chat         from "./pages/Chat";
 import Sessions     from "./pages/Sessions";
-import VideoCall    from "./pages/VideoCall";
 import Profile      from "./pages/Profile";
 import LearnMore    from "./pages/LearnMore";
 import About        from "./pages/About";
@@ -39,6 +39,7 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const showFooter = !NO_FOOTER_ROUTES.includes(location.pathname);
+  const [incomingCall, setIncomingCall] = useState(null);
 
   // Handle Google OAuth implicit redirect fallback (#access_token=...)
   useEffect(() => {
@@ -77,12 +78,25 @@ export default function App() {
       }
     };
 
+    const handleIncomingCall = ({ senderId, senderName, meetingUrl }) => {
+      if (!meetingUrl) return;
+      setIncomingCall({ senderId, senderName: senderName || "A peer", meetingUrl });
+    };
+
+    const handleCallEnded = () => {
+      setIncomingCall(null);
+    };
+
     joinUserRoom();
     socket.on("connect", joinUserRoom);
+    socket.on("video-call-invite", handleIncomingCall);
+    socket.on("call-ended", handleCallEnded);
     window.addEventListener("auth-changed", joinUserRoom);
 
     return () => {
       socket.off("connect", joinUserRoom);
+      socket.off("video-call-invite", handleIncomingCall);
+      socket.off("call-ended", handleCallEnded);
       window.removeEventListener("auth-changed", joinUserRoom);
     };
   }, []);
@@ -90,6 +104,56 @@ export default function App() {
   return (
     <div className="flex flex-col min-h-screen">
       <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
+
+      {/* Incoming Video Call Floating Banner */}
+      {incomingCall && (
+        <div className="fixed bottom-5 right-5 z-50 w-[calc(100vw-2.5rem)] sm:w-80 card card-p border-brand-400 dark:border-brand-600 shadow-2xl animate-fade-in">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-brand-100 dark:bg-brand-900/40 flex items-center justify-center text-brand-600 dark:text-brand-400 shrink-0">
+                <Video size={18} />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-gray-900 dark:text-white">
+                  Incoming Video Call
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {incomingCall.senderName} is inviting you
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => setIncomingCall(null)}
+              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              aria-label="Dismiss call"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <div className="flex gap-2 mt-3">
+            <a
+              href={incomingCall.meetingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setIncomingCall(null)}
+              className="btn btn-primary btn-sm flex-1"
+            >
+              Join Call
+            </a>
+            <button
+              onClick={() => {
+                const targetId = incomingCall.senderId;
+                setIncomingCall(null);
+                if (targetId) navigate(`/chat?to=${targetId}`);
+              }}
+              className="btn btn-secondary btn-sm"
+            >
+              Open Chat
+            </button>
+          </div>
+        </div>
+      )}
+
       <Navbar />
       <div className="flex-1">
         <Routes>
@@ -99,7 +163,7 @@ export default function App() {
           <Route path="/dashboard"  element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="/matchmaking" element={<ProtectedRoute><Matchmaking /></ProtectedRoute>} />
           <Route path="/chat"       element={<ProtectedRoute><Chat /></ProtectedRoute>} />
-          <Route path="/videocall"  element={<ProtectedRoute><VideoCall /></ProtectedRoute>} />
+          <Route path="/videocall"  element={<ProtectedRoute><Navigate to="/chat" replace /></ProtectedRoute>} />
           <Route path="/profile"    element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/learnmore"  element={<LearnMore />} />
           <Route path="/about"      element={<About />} />

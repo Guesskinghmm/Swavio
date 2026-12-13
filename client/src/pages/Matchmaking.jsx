@@ -55,9 +55,9 @@ export default function Matchmaking() {
       .catch((err) => console.error("Error fetching connections:", err));
   }, [userId]);
 
-  // Bidirectional & intent-aware interest overlap check
-  const hasInterestOverlap = (match) => {
-    if (!currentUser) return false;
+  // Bidirectional & intent-aware interest overlap + swap-model helper
+  const getMatchCompatibility = (match) => {
+    if (!currentUser) return { canConnect: false, swapType: "credit" };
     const myLearn = (currentUser.skillsToLearn || []).map((s) => s.toLowerCase().trim()).filter(Boolean);
     const myTeach = (currentUser.skillsToTeach || []).map((s) => s.toLowerCase().trim()).filter(Boolean);
     const theirTeach = (match.skillsToTeach || []).map((s) => s.toLowerCase().trim()).filter(Boolean);
@@ -67,7 +67,11 @@ export default function Matchmaking() {
     const teachMatch = myTeach.some((s) => theirLearn.some((l) => l.includes(s) || s.includes(l)));
     const skillSearchMatch = Boolean(filters.skill.trim());
 
-    return learnMatch || teachMatch || skillSearchMatch;
+    const swapType = learnMatch && teachMatch ? "barter" : "credit";
+    return {
+      canConnect: learnMatch || teachMatch || skillSearchMatch,
+      swapType,
+    };
   };
 
   const sendConnectionRequest = async (otherUserId) => {
@@ -181,7 +185,7 @@ export default function Matchmaking() {
           {matches.map((match, i) => {
             const isConnected = connectedIds.has(match._id);
             const isPendingSent = pendingSentIds.has(match._id);
-            const canConnect = hasInterestOverlap(match);
+            const { canConnect, swapType } = getMatchCompatibility(match);
             return (
               <motion.div
                 key={match._id}
@@ -283,6 +287,11 @@ export default function Matchmaking() {
                     {isConnected && (
                       <span className="badge-green flex items-center gap-1">
                         <UserCheck size={11} /> Connected
+                      </span>
+                    )}
+                    {canConnect && (
+                      <span className={swapType === "barter" ? "badge-green" : "badge-brand"}>
+                        {swapType === "barter" ? "🤝 Mutual Barter (0 Credits)" : "🪙 1-Way Swap (Credits)"}
                       </span>
                     )}
                   </div>

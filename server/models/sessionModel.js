@@ -13,6 +13,8 @@ const sessionSchema = new mongoose.Schema(
     time:     { type: String },       // kept for backward compat; derived from date
     notes:    { type: String },
     status:   { type: String, enum: ["pending", "completed", "cancelled"], default: "pending" },
+    swapMode: { type: String, enum: ["barter", "credit"], default: "credit" },
+    creditsTransferred: { type: Number, default: 0 },
     rating:   { type: Number, default: 0 },
     feedback: { type: String, default: "" },
 
