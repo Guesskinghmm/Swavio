@@ -30,10 +30,10 @@ export const getSessions = async (req, res) => {
 
 export const createSession = async (req, res) => {
   try {
-    const { teacherId, studentId, skill, date, time, notes } = req.body;
+    const { teacherId, studentId, skill, date, time, scheduledAt, notes } = req.body;
     const callerId = req.user._id.toString();
 
-    if (!teacherId || !studentId || !skill || !date || !time)
+    if (!teacherId || !studentId || !skill || (!scheduledAt && (!date || !time)))
       return res.status(400).json({ error: "All fields are required" });
 
     // Only teacher or student may create the session record
@@ -45,7 +45,12 @@ export const createSession = async (req, res) => {
     if (!teacher || !student)
       return res.status(404).json({ error: "Teacher or Student not found" });
 
-    const sessionDateTime = new Date(`${date}T${time}:00`);
+    const sessionDateTime = scheduledAt
+      ? new Date(scheduledAt)
+      : new Date(`${date}T${time}:00`);
+    if (isNaN(sessionDateTime.getTime())) {
+      return res.status(400).json({ error: "Invalid session date/time" });
+    }
 
     const newSession = new Session({
       teacherId,
@@ -91,10 +96,18 @@ export const updateSession = async (req, res) => {
     if (!assertSessionParticipant(session, req.user._id.toString()))
       return res.status(403).json({ error: "Forbidden: not a session participant." });
 
-    const { date, time } = req.body;
+    const { date, time, scheduledAt } = req.body;
     let updatedData = { ...req.body };
 
-    if (date && time) {
+    if (scheduledAt) {
+      const parsed = new Date(scheduledAt);
+      if (isNaN(parsed.getTime())) {
+        return res.status(400).json({ error: "Invalid session date/time" });
+      }
+      updatedData.date = parsed;
+      delete updatedData.scheduledAt;
+      delete updatedData.time;
+    } else if (date && time) {
       updatedData.date = new Date(`${date}T${time}:00`);
       delete updatedData.time;
     }

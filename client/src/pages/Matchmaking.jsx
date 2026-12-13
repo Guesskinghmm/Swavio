@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import api from "../api/axios";
 import { motion } from "framer-motion";
+import { toast } from "react-hot-toast";
 import {
   UserPlus, MessageCircle, MapPin, Calendar,
-  Search, SlidersHorizontal, UserCheck,
+  Search, SlidersHorizontal, UserCheck, Sparkles, Clock,
 } from "lucide-react";
 import { getAvatarUrl, handleAvatarError } from "../utils/avatarUrl";
 
@@ -13,9 +14,10 @@ export default function Matchmaking() {
   const navigate = useNavigate();
   const [matches,      setMatches]      = useState([]);
   const [loading,      setLoading]      = useState(false);
-  const [currentUser,  setCurrentUser]  = useState(null); // ✅ For interest-overlap check
+  const [currentUser,  setCurrentUser]  = useState(null);
   const [connectedIds, setConnectedIds] = useState(new Set());
-  const [filters, setFilters] = useState({ intent: "teach", skill: "", availability: "" });
+  const [pendingSentIds, setPendingSentIds] = useState(new Set());
+  const [filters, setFilters] = useState({ intent: "learn", skill: "", availability: "" });
 
   const handleFilterChange = (e) =>
     setFilters((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -29,33 +31,43 @@ export default function Matchmaking() {
       .catch((err) => console.error("Failed to load current user profile:", err));
   }, [userId]);
 
-  // Fetch accepted connection IDs once on mount
+  // Fetch accepted & sent pending connection IDs once on mount
   useEffect(() => {
     if (!userId) return;
-    api
-      .get(`/api/connection/accepted/${userId}`)
-      .then((res) => {
-        const ids = new Set(
-          (res.data || []).map((conn) => {
+    Promise.all([
+      api.get(`/api/connection/accepted/${userId}`),
+      api.get(`/api/connection/pending/sent/${userId}`),
+    ])
+      .then(([acceptedRes, sentRes]) => {
+        const accepted = new Set(
+          (acceptedRes.data || []).map((conn) => {
             const u1 = conn.user1?._id || conn.user1;
             const u2 = conn.user2?._id || conn.user2;
             return u1 === userId ? u2 : u1;
           })
         );
-        setConnectedIds(ids);
+        const sent = new Set(
+          (sentRes.data || []).map((conn) => conn.user2?._id || conn.user2)
+        );
+        setConnectedIds(accepted);
+        setPendingSentIds(sent);
       })
       .catch((err) => console.error("Error fetching connections:", err));
   }, [userId]);
 
-  // ✅ True if currentUser's skills-to-learn overlap with the match's skills-to-teach
+  // Bidirectional & intent-aware interest overlap check
   const hasInterestOverlap = (match) => {
     if (!currentUser) return false;
-    const myLearnSet = new Set(
-      (currentUser.skillsToLearn || []).map((s) => s.toLowerCase().trim())
-    );
-    return (match.skillsToTeach || []).some((s) =>
-      myLearnSet.has(s.toLowerCase().trim())
-    );
+    const myLearn = (currentUser.skillsToLearn || []).map((s) => s.toLowerCase().trim()).filter(Boolean);
+    const myTeach = (currentUser.skillsToTeach || []).map((s) => s.toLowerCase().trim()).filter(Boolean);
+    const theirTeach = (match.skillsToTeach || []).map((s) => s.toLowerCase().trim()).filter(Boolean);
+    const theirLearn = (match.skillsToLearn || []).map((s) => s.toLowerCase().trim()).filter(Boolean);
+
+    const learnMatch = myLearn.some((s) => theirTeach.some((t) => t.includes(s) || s.includes(t)));
+    const teachMatch = myTeach.some((s) => theirLearn.some((l) => l.includes(s) || s.includes(l)));
+    const skillSearchMatch = Boolean(filters.skill.trim());
+
+    return learnMatch || teachMatch || skillSearchMatch;
   };
 
   const sendConnectionRequest = async (otherUserId) => {
@@ -63,10 +75,15 @@ export default function Matchmaking() {
       await api.post(`/api/connection/request`, {
         from: userId, to: otherUserId,
       });
-      navigate("/connections");
+      setPendingSentIds((prev) => new Set(prev).add(otherUserId));
+      toast.success("Connection request sent!");
     } catch (err) {
-      if (err.response?.data?.message === "Already connected or pending") {
+      const msg = err.response?.data?.message || "Could not send connection request.";
+      if (msg.toLowerCase().includes("already")) {
+        toast("Request already exists — opening Connections.");
         navigate("/connections");
+      } else {
+        toast.error(msg);
       }
     }
   };
@@ -88,15 +105,39 @@ export default function Matchmaking() {
 
   useEffect(() => { findMatches(); }, []); // eslint-disable-line
 
+  const missingSkills =
+    currentUser &&
+    (!currentUser.skillsToLearn?.length && !currentUser.skillsToTeach?.length);
+
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
       {/* Page header */}
-      <div className="mb-8">
+      <div className="mb-6">
         <h1 className="page-title">Matchmaking</h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           Find learners and mentors that match your skill goals.
         </p>
       </div>
+
+      {/* Onboarding prompt if user hasn't added any skills yet */}
+      {missingSkills && (
+        <div className="mb-6 p-4 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <Sparkles size={18} className="text-amber-500 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                Add your skills to get personalized matches
+              </p>
+              <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+                Tell Swavio what you want to learn or teach, or type a skill below to search right away.
+              </p>
+            </div>
+          </div>
+          <Link to="/profile" className="btn btn-primary btn-sm shrink-0">
+            Add Skills in Profile
+          </Link>
+        </div>
+      )}
 
       {/* Filter bar */}
       <div className="card card-p mb-6">
@@ -108,8 +149,8 @@ export default function Matchmaking() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <select name="intent" className="input" value={filters.intent} onChange={handleFilterChange}>
-            <option value="teach">I want to Teach</option>
             <option value="learn">I want to Learn</option>
+            <option value="teach">I want to Teach</option>
           </select>
           <input
             type="text" name="skill" placeholder="Skill (e.g. Python)"
@@ -118,7 +159,7 @@ export default function Matchmaking() {
           <select name="availability" className="input" value={filters.availability} onChange={handleFilterChange}>
             <option value="">Any availability</option>
             <option value="Weekends">Weekends</option>
-            <option value="Mon–Fri">Mon–Fri</option>
+            <option value="Mon-Fri">Mon-Fri</option>
           </select>
         </div>
         <div className="flex justify-end mt-4">
@@ -139,6 +180,8 @@ export default function Matchmaking() {
         <div className="space-y-3">
           {matches.map((match, i) => {
             const isConnected = connectedIds.has(match._id);
+            const isPendingSent = pendingSentIds.has(match._id);
+            const canConnect = hasInterestOverlap(match);
             return (
               <motion.div
                 key={match._id}
@@ -170,53 +213,50 @@ export default function Matchmaking() {
                       )}
                     </div>
 
-                    {/* —— Action buttons with interest-match gate —— */}
+                    {/* —— Action buttons —— */}
                     <div className="flex items-start gap-2 shrink-0">
                       {isConnected ? (
-                        /* Already connected — show Message only */
                         <button
                           onClick={() => navigate(`/chat?to=${match._id}`)}
                           className="btn btn-primary btn-sm"
                         >
                           <MessageCircle size={14} /> Message
                         </button>
+                      ) : isPendingSent ? (
+                        <button
+                          onClick={() => navigate("/connections")}
+                          className="btn btn-secondary btn-sm text-amber-600 dark:text-amber-400"
+                        >
+                          <Clock size={14} /> Request Pending
+                        </button>
                       ) : (
-                        /* Not yet connected — gate Connect on interest overlap */
-                        <>
-                          <div className="flex flex-col items-end gap-1">
-                            <button
-                              onClick={() =>
-                                hasInterestOverlap(match)
-                                  ? sendConnectionRequest(match._id)
-                                  : undefined
-                              }
-                              disabled={!hasInterestOverlap(match)}
-                              title={
-                                !hasInterestOverlap(match)
-                                  ? "Requires matching interests to connect"
-                                  : "Send connection request"
-                              }
-                              className={`btn btn-sm ${
-                                hasInterestOverlap(match)
-                                  ? "btn-primary"
-                                  : "bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed opacity-70"
-                              }`}
-                            >
-                              <UserPlus size={14} /> Connect
-                            </button>
-                            {!hasInterestOverlap(match) && (
-                              <p className="text-[11px] text-amber-500 dark:text-amber-400 text-right max-w-[150px] leading-tight">
-                                Requires matching interests to connect.
-                              </p>
-                            )}
-                          </div>
+                        <div className="flex flex-col items-end gap-1">
                           <button
-                            disabled
-                            className="btn btn-sm bg-gray-100 dark:bg-gray-800 text-gray-400 cursor-not-allowed"
+                            onClick={() =>
+                              canConnect
+                                ? sendConnectionRequest(match._id)
+                                : navigate("/profile")
+                            }
+                            title={
+                              !canConnect
+                                ? "Add matching skills in your Profile or search a skill above to connect"
+                                : "Send connection request"
+                            }
+                            className={`btn btn-sm ${
+                              canConnect
+                                ? "btn-primary"
+                                : "btn-secondary text-amber-600 dark:text-amber-400"
+                            }`}
                           >
-                            <MessageCircle size={14} /> Message
+                            <UserPlus size={14} />
+                            {canConnect ? "Connect" : "Add Skills to Connect"}
                           </button>
-                        </>
+                          {!canConnect && (
+                            <p className="text-[11px] text-amber-500 dark:text-amber-400 text-right max-w-[180px] leading-tight">
+                              Add matching interests or search a skill above.
+                            </p>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>

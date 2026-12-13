@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, Link } from "react-router-dom";
 import api from "../api/axios";
+import { toast } from "react-hot-toast";
 import EmojiPicker from "emoji-picker-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -132,6 +133,7 @@ export default function Chat() {
   const [showCall, setShowCall] = useState(false);
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [sending, setSending] = useState(false);
+  const [onlineUserIds, setOnlineUserIds] = useState(new Set());
 
   const fileInputRef = useRef();
   const chatEndRef = useRef();
@@ -176,7 +178,7 @@ export default function Chat() {
 
   // Handle URL change or initial 'to' query param selection
   useEffect(() => {
-    if (receiverId && connections.length > 0) {
+    if (receiverId) {
       const matchedConn = connections.find((conn) => {
         const otherUser = conn.user1?._id === userId ? conn.user2 : conn.user1;
         return otherUser?._id === receiverId;
@@ -185,12 +187,12 @@ export default function Chat() {
         const otherUser = matchedConn.user1?._id === userId ? matchedConn.user2 : matchedConn.user1;
         setActiveChatUser(otherUser);
       } else {
-        // Fallback: direct fetch if connection list is not loaded/matched
+        // Fallback: direct fetch if connection list is still loading or empty
         api.get(`/api/users/${receiverId}`)
           .then((res) => setActiveChatUser(res.data))
           .catch((err) => console.error("Error fetching fallback user:", err));
       }
-    } else if (!receiverId) {
+    } else {
       setActiveChatUser(null);
     }
   }, [receiverId, connections, userId]);
@@ -259,12 +261,19 @@ export default function Chat() {
       }
     };
 
+    const handleOnlineUsers = (ids) => {
+      setOnlineUserIds(new Set(ids || []));
+    };
+
     socket.on("receiveMessage", handleReceiveMessage);
     socket.on("call-ended",     handleCallEnded);
+    socket.on("onlineUsers",    handleOnlineUsers);
+    socket.emit("getOnlineUsers");
 
     return () => {
       socket.off("receiveMessage", handleReceiveMessage);
       socket.off("call-ended",     handleCallEnded);
+      socket.off("onlineUsers",    handleOnlineUsers);
     };
   }, [activeChatUser, userId, fetchNotifications, markMessagesAsReadFn]);
 
@@ -305,6 +314,7 @@ export default function Chat() {
       setIsAtBottom(true);
     } catch (err) {
       console.error("Send error:", err);
+      toast.error(err.response?.data?.message || "Failed to send message.");
     } finally {
       setSending(false);
     }
@@ -366,9 +376,14 @@ export default function Chat() {
 
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
           {connections.length === 0 ? (
-            <p className="text-xs text-center text-gray-400 dark:text-gray-500 py-10">
-              No connections established yet.
-            </p>
+            <div className="text-center py-10 px-4 space-y-3">
+              <p className="text-xs text-gray-400 dark:text-gray-500">
+                No connections established yet.
+              </p>
+              <Link to="/matchmaking" className="btn btn-primary btn-sm inline-flex">
+                Find Matches
+              </Link>
+            </div>
           ) : (
             connections.map((conn) => {
               const otherUser = conn.user1?._id === userId ? conn.user2 : conn.user1;
@@ -448,7 +463,16 @@ export default function Chat() {
                   <p className="text-sm font-semibold text-gray-900 dark:text-white leading-tight truncate">
                     {activeChatUser.fullName}
                   </p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500">Active now</p>
+                  <p className="text-xs text-gray-400 dark:text-gray-500 flex items-center gap-1.5">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        onlineUserIds.has(activeChatUser._id)
+                          ? "bg-emerald-500"
+                          : "bg-gray-300 dark:bg-gray-600"
+                      }`}
+                    />
+                    {onlineUserIds.has(activeChatUser._id) ? "Active now" : "Offline"}
+                  </p>
                 </div>
               </div>
 

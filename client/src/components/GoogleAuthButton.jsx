@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { Loader2 } from "lucide-react";
+import { socket } from "../socket";
 
 export default function GoogleAuthButton({ text = "Continue with Google" }) {
   const [loading, setLoading] = useState(false);
@@ -39,6 +40,8 @@ export default function GoogleAuthButton({ text = "Continue with Google" }) {
         localStorage.setItem("userId", res.data.user._id);
         localStorage.setItem("fullName", res.data.user.fullName || "");
         localStorage.setItem("user", JSON.stringify(res.data.user));
+        socket.emit("join", res.data.user._id);
+        window.dispatchEvent(new Event("auth-changed"));
 
         navigate("/dashboard");
       } catch (err) {

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { Toaster, toast } from "react-hot-toast";
 
 import Home         from "./pages/Home";
 import Login        from "./pages/Login";
@@ -28,6 +29,7 @@ import PrivacyPolicy from "./pages/PrivacyPolicy";
 import Terms        from "./pages/Terms";
 import NotificationsPage from "./pages/NotificationsPage";
 
+import api from "./api/axios";
 import { socket } from "./socket";
 
 // Routes where the global Footer should not render
@@ -35,27 +37,59 @@ const NO_FOOTER_ROUTES = ["/chat"];
 
 export default function App() {
   const location = useLocation();
+  const navigate = useNavigate();
   const showFooter = !NO_FOOTER_ROUTES.includes(location.pathname);
 
+  // Handle Google OAuth implicit redirect fallback (#access_token=...)
   useEffect(() => {
-    const storedUser = JSON.parse(localStorage.getItem("user"));
-    if (storedUser?._id) {
-      // Single authoritative socket join — not duplicated in Navbar/NotificationBell
-      socket.emit("join", storedUser._id);
-      localStorage.setItem("userId", storedUser._id);
+    const hash = window.location.hash;
+    if (!hash || !hash.includes("access_token=")) return;
 
-      socket.on("connect", () => {
-        // Re-join on reconnect so the server re-registers the socket ID
-        socket.emit("join", storedUser._id);
+    const params = new URLSearchParams(hash.replace(/^#/, ""));
+    const accessToken = params.get("access_token");
+    if (!accessToken) return;
+
+    // Clean URL fragment immediately
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+
+    api
+      .post("/api/auth/google", { accessToken })
+      .then((res) => {
+        localStorage.setItem("token", res.data.token);
+        localStorage.setItem("userId", res.data.user._id);
+        localStorage.setItem("fullName", res.data.user.fullName || "");
+        localStorage.setItem("user", JSON.stringify(res.data.user));
+        socket.emit("join", res.data.user._id);
+        window.dispatchEvent(new Event("auth-changed"));
+        toast.success(`Welcome, ${res.data.user.fullName || "User"}!`);
+        navigate("/dashboard");
+      })
+      .catch((err) => {
+        toast.error(err.response?.data?.msg || "Google sign-in failed. Please try again.");
       });
-    }
+  }, [navigate]);
+
+  useEffect(() => {
+    const joinUserRoom = () => {
+      const uid = localStorage.getItem("userId");
+      if (uid) {
+        socket.emit("join", uid);
+      }
+    };
+
+    joinUserRoom();
+    socket.on("connect", joinUserRoom);
+    window.addEventListener("auth-changed", joinUserRoom);
+
     return () => {
-      socket.off("connect");
+      socket.off("connect", joinUserRoom);
+      window.removeEventListener("auth-changed", joinUserRoom);
     };
   }, []);
 
   return (
     <div className="flex flex-col min-h-screen">
+      <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
       <Navbar />
       <div className="flex-1">
         <Routes>
@@ -69,15 +103,15 @@ export default function App() {
           <Route path="/profile"    element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/learnmore"  element={<LearnMore />} />
           <Route path="/about"      element={<About />} />
-          <Route path="/connections" element={<Connections />} />
-          <Route path="/sessions"   element={<Sessions />} />
-          <Route path="/quizzes"                    element={<QuizList />} />
-          <Route path="/quizzes/attempt/:skill"     element={<QuizAttempt />} />
-          <Route path="/quizzes/result"             element={<QuizResult />} />
-          <Route path="/quizzes/leaderboard"        element={<Leaderboard />} />
-          <Route path="/quiz-history/:userId"       element={<UserQuizHistory />} />
-          <Route path="/profile/:userId"            element={<OtherProfile />} />
-          <Route path="/users"       element={<UsersList />} />
+          <Route path="/connections" element={<ProtectedRoute><Connections /></ProtectedRoute>} />
+          <Route path="/sessions"   element={<ProtectedRoute><Sessions /></ProtectedRoute>} />
+          <Route path="/quizzes"                    element={<ProtectedRoute><QuizList /></ProtectedRoute>} />
+          <Route path="/quizzes/attempt/:skill"     element={<ProtectedRoute><QuizAttempt /></ProtectedRoute>} />
+          <Route path="/quizzes/result"             element={<ProtectedRoute><QuizResult /></ProtectedRoute>} />
+          <Route path="/quizzes/leaderboard"        element={<ProtectedRoute><Leaderboard /></ProtectedRoute>} />
+          <Route path="/quiz-history/:userId"       element={<ProtectedRoute><UserQuizHistory /></ProtectedRoute>} />
+          <Route path="/profile/:userId"            element={<ProtectedRoute><OtherProfile /></ProtectedRoute>} />
+          <Route path="/users"       element={<ProtectedRoute><UsersList /></ProtectedRoute>} />
           <Route path="/contact"     element={<Contact />} />
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms"       element={<Terms />} />

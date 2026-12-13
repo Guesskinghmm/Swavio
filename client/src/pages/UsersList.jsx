@@ -1,42 +1,71 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
 import { Link } from "react-router-dom";
-import { Users, Star } from "lucide-react";
+import { Users, Star, Search } from "lucide-react";
 import { getAvatarUrl, handleAvatarError } from "../utils/avatarUrl";
 
 export default function UsersList() {
   const [users, setUsers] = useState([]);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
   const loggedInUserId = localStorage.getItem("userId");
 
   useEffect(() => {
     const fetchUsers = async () => {
       try {
         const res = await api.get("/api/users");
-        // Exclude current user
-        const filteredUsers = res.data.filter(
+        const filteredUsers = (res.data || []).filter(
           (user) => user._id !== loggedInUserId
         );
         setUsers(filteredUsers);
       } catch (err) {
         console.error("Error fetching users:", err);
+      } finally {
+        setLoading(false);
       }
     };
     fetchUsers();
   }, [loggedInUserId]);
 
+  const displayedUsers = users.filter((u) => {
+    if (!query.trim()) return true;
+    const q = query.toLowerCase();
+    return (
+      u.fullName?.toLowerCase().includes(q) ||
+      u.bio?.toLowerCase().includes(q) ||
+      (u.skillsToTeach || []).some((s) => s.toLowerCase().includes(q))
+    );
+  });
+
   return (
     <div className="max-w-6xl mx-auto p-6">
-      <h1 className="text-3xl font-bold mb-6 text-gray-900 dark:text-gray-100 flex items-center gap-2">
-        <Users className="w-7 h-7 text-indigo-600" /> Find People
-      </h1>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <Users className="w-7 h-7 text-indigo-600" /> Find People
+        </h1>
+        <div className="relative w-full sm:w-72">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by name or skill..."
+            className="input pl-9"
+          />
+        </div>
+      </div>
 
-      {users.length === 0 ? (
-        <p className="text-center text-gray-600 dark:text-gray-400">
-          No users found.
+      {loading ? (
+        <div className="flex items-center justify-center py-16">
+          <div className="w-5 h-5 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      ) : displayedUsers.length === 0 ? (
+        <p className="text-center text-gray-600 dark:text-gray-400 py-12">
+          {query ? `No users found matching "${query}".` : "No other users found yet."}
         </p>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {users.map((user) => (
+          {displayedUsers.map((user) => (
             <div
               key={user._id}
               className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-5 flex flex-col items-center text-center transition-transform transform hover:scale-[1.02] hover:shadow-xl"

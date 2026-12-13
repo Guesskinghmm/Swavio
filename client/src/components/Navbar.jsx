@@ -12,6 +12,7 @@ import {
   X,
   ChevronRight,
   User,
+  Calendar,
 } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/logo.png";
@@ -24,8 +25,9 @@ const NAV_LINKS = [
   { to: "/dashboard",          label: "Dashboard",   icon: LayoutDashboard },
   { to: "/profile",            label: "My Profile",  icon: User },
   { to: "/matchmaking",        label: "Matchmaking", icon: Users },
-  { to: "/chat",               label: "Messages",    icon: MessageSquare },
   { to: "/connections",        label: "Connections", icon: Users },
+  { to: "/chat",               label: "Messages",    icon: MessageSquare },
+  { to: "/sessions",           label: "Sessions",    icon: Calendar },
   { to: "/quizzes",            label: "Quizzes",     icon: BookOpen },
   { to: "/quizzes/leaderboard",label: "Leaderboard", icon: Award },
 ];
@@ -33,21 +35,43 @@ const NAV_LINKS = [
 export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
-  const token  = localStorage.getItem("token");
-  const userId = localStorage.getItem("userId");
+  const [authState, setAuthState] = useState({
+    token: localStorage.getItem("token"),
+    userId: localStorage.getItem("userId"),
+  });
+  const { token, userId } = authState;
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    if (!userId) return;
+    const syncAuth = () => {
+      const nextToken = localStorage.getItem("token");
+      const nextUserId = localStorage.getItem("userId");
+      setAuthState({ token: nextToken, userId: nextUserId });
+      if (!nextToken || !nextUserId) {
+        setUser(null);
+      }
+    };
+    window.addEventListener("auth-changed", syncAuth);
+    window.addEventListener("storage", syncAuth);
+    return () => {
+      window.removeEventListener("auth-changed", syncAuth);
+      window.removeEventListener("storage", syncAuth);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!userId || !token) {
+      setUser(null);
+      return;
+    }
     api
       .get(`/api/users/${userId}`)
       .then((res) => setUser(res.data))
       .catch((err) => console.error("Error fetching user:", err));
-    // Note: socket.emit("join") is handled once in App.jsx
-  }, [userId]);
+  }, [userId, token]);
 
   // Subtle shadow on scroll
   useEffect(() => {
@@ -58,6 +82,9 @@ export default function Navbar() {
 
   const handleLogout = () => {
     localStorage.clear();
+    setDrawerOpen(false);
+    setUser(null);
+    window.dispatchEvent(new Event("auth-changed"));
     navigate("/login");
   };
 

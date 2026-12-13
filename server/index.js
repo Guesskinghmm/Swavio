@@ -119,8 +119,14 @@ app.use((err, req, res, next) => {
 // @socket.io/redis-adapter so events broadcast across all node clusters.
 io.on("connection", (socket) => {
   socket.on("join", (userId) => {
+    if (!userId) return;
     onlineUsers[userId] = socket.id;
     socket.join(userId.toString());
+    io.emit("onlineUsers", Object.keys(onlineUsers));
+  });
+
+  socket.on("getOnlineUsers", () => {
+    socket.emit("onlineUsers", Object.keys(onlineUsers));
   });
 
   socket.on("sendMessage", (data) => {
@@ -151,6 +157,7 @@ io.on("connection", (socket) => {
     for (const key in onlineUsers) {
       if (onlineUsers[key] === socket.id) {
         delete onlineUsers[key];
+        io.emit("onlineUsers", Object.keys(onlineUsers));
         break;
       }
     }

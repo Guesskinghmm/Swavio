@@ -1,5 +1,6 @@
 import User    from "../models/User.js";
 import Session from "../models/sessionModel.js";
+import Connection from "../models/Connection.js";
 import mongoose from "mongoose";
 import { cloudinary } from "../middleware/uploadMiddleware.js";
 
@@ -224,6 +225,30 @@ export const rateUser = async (req, res) => {
 
     const user = await User.findById(req.params.userId);
     if (!user) return res.status(404).json({ error: "User not found" });
+
+    // Only connected peers or users with a shared session may rate one another
+    const [hasConnection, hasSession] = await Promise.all([
+      Connection.findOne({
+        status: "accepted",
+        $or: [
+          { user1: raterId, user2: req.params.userId },
+          { user1: req.params.userId, user2: raterId },
+        ],
+      }),
+      Session.findOne({
+        status: "completed",
+        $or: [
+          { teacherId: raterId, studentId: req.params.userId },
+          { teacherId: req.params.userId, studentId: raterId },
+        ],
+      }),
+    ]);
+
+    if (!hasConnection && !hasSession) {
+      return res.status(403).json({
+        error: "Connect or complete a session with this user before leaving a rating.",
+      });
+    }
 
     const existingRating = user.ratingsReceived.find(
       (r) => r.userId.toString() === raterId

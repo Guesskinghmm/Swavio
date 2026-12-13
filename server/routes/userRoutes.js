@@ -49,6 +49,23 @@ router.put("/edit/:id", auth, async (req, res) => {
     delete safeUpdate.password;
     delete safeUpdate.role;
 
+    ["skillsToTeach", "skillsToLearn", "availability"].forEach((field) => {
+      if (typeof safeUpdate[field] === "string") {
+        try {
+          safeUpdate[field] = JSON.parse(safeUpdate[field]);
+        } catch {
+          if (field !== "availability") {
+            safeUpdate[field] = safeUpdate[field]
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean);
+          } else {
+            safeUpdate[field] = [];
+          }
+        }
+      }
+    });
+
     const user = await User.findByIdAndUpdate(id, safeUpdate, {
       new: true,
     }).select("-password");

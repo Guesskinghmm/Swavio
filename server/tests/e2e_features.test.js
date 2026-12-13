@@ -237,3 +237,73 @@ test("Security: Admin role guard allows admins and blocks standard users", () =>
   assert.equal(checkAdminAuth({ _id: "admin1", role: "admin" }).status, 200);
 });
 
+// ── 8. Intent-Aware Matchmaking & Bidirectional Interest Gate ────────────────
+test("Matchmaking: Bidirectional overlap supports both learn and teach intents", () => {
+  const hasInterestOverlap = (currentUser, match, searchSkill = "") => {
+    if (!currentUser) return false;
+    const myLearn = (currentUser.skillsToLearn || []).map((s) => s.toLowerCase().trim()).filter(Boolean);
+    const myTeach = (currentUser.skillsToTeach || []).map((s) => s.toLowerCase().trim()).filter(Boolean);
+    const theirTeach = (match.skillsToTeach || []).map((s) => s.toLowerCase().trim()).filter(Boolean);
+    const theirLearn = (match.skillsToLearn || []).map((s) => s.toLowerCase().trim()).filter(Boolean);
+
+    const learnMatch = myLearn.some((s) => theirTeach.some((t) => t.includes(s) || s.includes(t)));
+    const teachMatch = myTeach.some((s) => theirLearn.some((l) => l.includes(s) || s.includes(l)));
+    return learnMatch || teachMatch || Boolean(searchSkill.trim());
+  };
+
+  const teacherOnly = { skillsToTeach: ["Python"], skillsToLearn: [] };
+  const student = { skillsToTeach: ["Guitar"], skillsToLearn: ["Python Programming"] };
+  const unrelated = { skillsToTeach: ["Cooking"], skillsToLearn: ["French"] };
+
+  assert.equal(hasInterestOverlap(teacherOnly, student), true);
+  assert.equal(hasInterestOverlap(teacherOnly, unrelated), false);
+  assert.equal(hasInterestOverlap({ skillsToTeach: [], skillsToLearn: [] }, unrelated, "French"), true);
+});
+
+// ── 9. Session Status Filtering & ISO Timezone Parsing ───────────────────────
+test("Sessions: Status filtering separates pending and completed sessions accurately", () => {
+  const sessions = [
+    { _id: "1", status: "pending", date: new Date("2026-12-20T13:00:00.000Z") },
+    { _id: "2", status: "completed", date: new Date("2026-12-10T13:00:00.000Z") },
+    { _id: "3", status: "cancelled", date: new Date("2026-12-12T13:00:00.000Z") },
+  ];
+
+  const pending = sessions.filter((s) => s.status !== "completed" && s.status !== "cancelled");
+  const completed = sessions.filter((s) => s.status === "completed");
+
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0]._id, "1");
+  assert.equal(completed.length, 1);
+  assert.equal(completed[0]._id, "2");
+});
+
+// ── 10. Quick-Edit Profile Array Parsing ─────────────────────────────────────
+test("Profile: JSON-stringified skill & availability arrays parse safely", () => {
+  const parseQuickEditFields = (body) => {
+    const safeUpdate = { ...body };
+    ["skillsToTeach", "skillsToLearn", "availability"].forEach((field) => {
+      if (typeof safeUpdate[field] === "string") {
+        try {
+          safeUpdate[field] = JSON.parse(safeUpdate[field]);
+        } catch {
+          safeUpdate[field] =
+            field !== "availability"
+              ? safeUpdate[field].split(",").map((s) => s.trim()).filter(Boolean)
+              : [];
+        }
+      }
+    });
+    return safeUpdate;
+  };
+
+  const parsed = parseQuickEditFields({
+    skillsToTeach: '["React","Node.js"]',
+    skillsToLearn: "Python, SQL",
+    availability: '[{"day":"Weekends","time":"Evening"}]',
+  });
+
+  assert.deepEqual(parsed.skillsToTeach, ["React", "Node.js"]);
+  assert.deepEqual(parsed.skillsToLearn, ["Python", "SQL"]);
+  assert.deepEqual(parsed.availability, [{ day: "Weekends", time: "Evening" }]);
+});
+

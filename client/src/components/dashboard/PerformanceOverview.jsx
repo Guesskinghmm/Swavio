@@ -1,10 +1,12 @@
 import React from "react";
-import { LineChart, TrendingUp } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 
 export default function PerformanceOverview({ sessions, connections }) {
-  const sessionProgress = Math.min((sessions.length / 10) * 100, 100);
-  const connectionProgress = Math.min((connections.length / 15) * 100, 100);
-  const totalProgress = Math.min((sessions.length + connections.length) / 12 * 100, 100);
+  const completedCount = sessions.filter((s) => s.status === "completed").length;
+  const acceptedCount = connections.filter((c) => c.status === "accepted").length;
+  const sessionProgress = Math.min((completedCount / 10) * 100, 100);
+  const connectionProgress = Math.min((acceptedCount / 15) * 100, 100);
+  const totalProgress = Math.min(((completedCount + acceptedCount) / 12) * 100, 100);
 
   const ProgressBar = ({ label, value, color }) => (
     <div className="mb-4">

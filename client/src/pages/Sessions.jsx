@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import api from "../api/axios";
+import { toast } from "react-hot-toast";
 import {
   Calendar,
   Clock,
@@ -84,13 +86,13 @@ export default function Sessions() {
 
   const handleSave = async () => {
     if (!formData.skill || !formData.datetime || !formData.studentId) {
-      alert("⚠️ Please fill in all required fields (Skill, Date & Time, and User)");
+      toast.error("Please fill in Skill, Date & Time, and Partner.");
       return;
     }
 
     const selectedDateTime = new Date(formData.datetime);
     if (selectedDateTime < new Date()) {
-      alert("⚠️ Cannot book a session in the past!");
+      toast.error("Cannot book a session in the past.");
       return;
     }
 
@@ -104,6 +106,7 @@ export default function Sessions() {
       skill: formData.skill,
       date,
       time,
+      scheduledAt: selectedDateTime.toISOString(),
       notes: formData.notes,
     };
 
@@ -112,11 +115,12 @@ export default function Sessions() {
         ? await api.put(`/api/sessions/${editId}`, payload)
         : await api.post(`/api/sessions`, payload);
 
+      toast.success(editId ? "Session updated!" : "Session booked!");
       fetchSessions();
       resetForm();
     } catch (err) {
       console.error("❌ Error saving session", err);
-      alert("❌ Failed to save session!");
+      toast.error(err.response?.data?.error || "Failed to save session.");
     } finally {
       setSaving(false); // ✅ Always re-enable
     }
@@ -171,10 +175,11 @@ export default function Sessions() {
         payload
       );
       setShowModal(false);
+      toast.success("Session completed! A quiz has been assigned to the student.");
       fetchSessions();
     } catch (err) {
       console.error("❌ Error completing session", err);
-      alert("❌ Failed to complete session!");
+      toast.error(err.response?.data?.error || "Failed to complete session.");
     } finally {
       setCompleting(false);
     }
@@ -188,8 +193,8 @@ export default function Sessions() {
     );
   }
 
-  const pendingSessions = sessions.filter((s) => !s.completed);
-  const completedSessions = sessions.filter((s) => s.completed);
+  const pendingSessions = sessions.filter((s) => s.status !== "completed" && s.status !== "cancelled");
+  const completedSessions = sessions.filter((s) => s.status === "completed");
 
   const isFormInvalid = !formData.skill || !formData.datetime || !formData.studentId;
 
@@ -246,13 +251,23 @@ export default function Sessions() {
                 onChange={handleChange}
                 className="input p-3 border-gray-200 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               >
-                <option value="">👥 Choose partner...</option>
+                <option value="">
+                  {students.length === 0 ? "No connected partners yet" : "👥 Choose partner..."}
+                </option>
                 {students.map((s) => (
                   <option key={s._id} value={s._id}>
                     {s.fullName}
                   </option>
                 ))}
               </select>
+              {students.length === 0 && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1.5">
+                  You need an accepted connection first.{" "}
+                  <Link to="/matchmaking" className="underline font-semibold">
+                    Find partners in Matchmaking
+                  </Link>
+                </p>
+              )}
             </div>
 
             <div>

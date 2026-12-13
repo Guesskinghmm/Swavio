@@ -1,16 +1,84 @@
-import { useParams } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { useEffect, useState, useCallback } from "react";
 import api from "../api/axios";
-import { Star, Calendar, BookOpen, Award, CheckCircle, Mail, MapPin } from "lucide-react";
+import { toast } from "react-hot-toast";
+import {
+  Star,
+  Calendar,
+  BookOpen,
+  Award,
+  CheckCircle,
+  Mail,
+  MapPin,
+  UserPlus,
+  MessageCircle,
+  Clock,
+  Check,
+  ArrowLeft,
+} from "lucide-react";
 import { getAvatarUrl, handleAvatarError } from "../utils/avatarUrl";
 
 export default function OtherProfile() {
   const { userId } = useParams();
+  const navigate = useNavigate();
+  const loggedInUserId = localStorage.getItem("userId");
   const [user, setUser] = useState(null);
   const [rating, setRating] = useState(0);
+  const [connStatus, setConnStatus] = useState("none"); // none | pending_sent | pending_received | accepted
+  const [connId, setConnId] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const loadRelationship = useCallback(async () => {
+    if (!loggedInUserId || !userId || loggedInUserId === userId) return;
+    try {
+      const [accRes, sentRes, recRes] = await Promise.all([
+        api.get(`/api/connection/accepted/${loggedInUserId}`),
+        api.get(`/api/connection/pending/sent/${loggedInUserId}`),
+        api.get(`/api/connection/pending/${loggedInUserId}`),
+      ]);
+
+      const accepted = (accRes.data || []).find(
+        (c) =>
+          (c.user1?._id || c.user1) === userId ||
+          (c.user2?._id || c.user2) === userId
+      );
+      if (accepted) {
+        setConnStatus("accepted");
+        setConnId(accepted._id);
+        return;
+      }
+
+      const sent = (sentRes.data || []).find(
+        (c) => (c.user2?._id || c.user2) === userId
+      );
+      if (sent) {
+        setConnStatus("pending_sent");
+        setConnId(sent._id);
+        return;
+      }
+
+      const received = (recRes.data || []).find(
+        (c) => (c.user1?._id || c.user1) === userId
+      );
+      if (received) {
+        setConnStatus("pending_received");
+        setConnId(received._id);
+        return;
+      }
+
+      setConnStatus("none");
+      setConnId(null);
+    } catch (err) {
+      console.error("Error checking connection status:", err);
+    }
+  }, [loggedInUserId, userId]);
 
   // Fetch profile of the selected user
   useEffect(() => {
+    if (loggedInUserId && userId === loggedInUserId) {
+      navigate("/profile", { replace: true });
+      return;
+    }
     const fetchProfile = async () => {
       try {
         const res = await api.get(`/api/users/${userId}`);
@@ -20,7 +88,40 @@ export default function OtherProfile() {
       }
     };
     fetchProfile();
-  }, [userId]);
+    loadRelationship();
+  }, [userId, loggedInUserId, navigate, loadRelationship]);
+
+  const handleConnect = async () => {
+    if (!loggedInUserId || actionLoading) return;
+    setActionLoading(true);
+    try {
+      const res = await api.post(`/api/connection/request`, {
+        from: loggedInUserId,
+        to: userId,
+      });
+      setConnStatus("pending_sent");
+      setConnId(res.data?._id || null);
+      toast.success("Connection request sent!");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to send connection request.");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleAccept = async () => {
+    if (!connId || actionLoading) return;
+    setActionLoading(true);
+    try {
+      await api.put(`/api/connection/accept/${connId}`);
+      setConnStatus("accepted");
+      toast.success("Connection accepted! You can now message and book sessions.");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to accept connection.");
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   // Submit rating
   const submitRating = async (star) => {
@@ -35,8 +136,9 @@ export default function OtherProfile() {
         badges: res.data.badges,
         achievementLevel: res.data.achievementLevel,
       });
+      toast.success("Rating submitted!");
     } catch (err) {
-      console.error(err);
+      toast.error(err.response?.data?.error || "Connect with this user before rating.");
     }
   };
 
@@ -50,6 +152,13 @@ export default function OtherProfile() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
+      <button
+        onClick={() => navigate(-1)}
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-4 transition-colors"
+      >
+        <ArrowLeft size={14} /> Back
+      </button>
+
       {/* Profile Header Card */}
       <div className="card card-p flex flex-col sm:flex-row items-center gap-6 mb-6">
         <img
@@ -59,18 +168,68 @@ export default function OtherProfile() {
           className="w-24 h-24 rounded-full object-cover border border-gray-200 dark:border-gray-700 shadow-sm"
         />
         <div className="flex-1 text-center sm:text-left min-w-0">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
-            {user.fullName}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center justify-center sm:justify-start gap-1.5 mt-1">
-            <Mail size={14} /> {user.email}
-          </p>
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
+                {user.fullName}
+              </h1>
+              <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center justify-center sm:justify-start gap-1.5 mt-1">
+                <Mail size={14} /> {user.email}
+              </p>
 
-          {user.location && (
-            <p className="text-sm text-gray-400 dark:text-gray-500 flex items-center justify-center sm:justify-start gap-1.5 mt-0.5">
-              <MapPin size={14} /> {user.location}
-            </p>
-          )}
+              {user.location && (
+                <p className="text-sm text-gray-400 dark:text-gray-500 flex items-center justify-center sm:justify-start gap-1.5 mt-0.5">
+                  <MapPin size={14} /> {user.location}
+                </p>
+              )}
+            </div>
+
+            {/* Connection / Message Action Buttons */}
+            <div className="flex items-center justify-center sm:justify-end gap-2 shrink-0">
+              {connStatus === "accepted" && (
+                <>
+                  <button
+                    onClick={() => navigate(`/chat?to=${userId}`)}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <MessageCircle size={14} /> Message
+                  </button>
+                  <button
+                    onClick={() => navigate("/sessions")}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    <Calendar size={14} /> Book Session
+                  </button>
+                </>
+              )}
+              {connStatus === "pending_sent" && (
+                <button
+                  onClick={() => navigate("/connections")}
+                  className="btn btn-secondary btn-sm text-amber-600 dark:text-amber-400"
+                >
+                  <Clock size={14} /> Request Pending
+                </button>
+              )}
+              {connStatus === "pending_received" && (
+                <button
+                  onClick={handleAccept}
+                  disabled={actionLoading}
+                  className="btn btn-primary btn-sm"
+                >
+                  <Check size={14} /> Accept Request
+                </button>
+              )}
+              {connStatus === "none" && (
+                <button
+                  onClick={handleConnect}
+                  disabled={actionLoading}
+                  className="btn btn-primary btn-sm"
+                >
+                  <UserPlus size={14} /> {actionLoading ? "Sending…" : "Connect"}
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* Interactive Rating */}
           <div className="flex items-center justify-center sm:justify-start gap-1.5 mt-3">

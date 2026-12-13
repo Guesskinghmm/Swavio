@@ -4,6 +4,7 @@ import { useNavigate, Link } from "react-router-dom";
 import logo from "../assets/logo.png";
 import { AlertCircle, Loader2 } from "lucide-react";
 import GoogleAuthButton from "../components/GoogleAuthButton";
+import { socket } from "../socket";
 
 export default function Login() {
   const [form, setForm]       = useState({ email: "", password: "" });
@@ -24,6 +25,8 @@ export default function Login() {
       localStorage.setItem("userId",   res.data.user._id);
       localStorage.setItem("fullName", res.data.user.fullName);
       localStorage.setItem("user",     JSON.stringify(res.data.user));
+      socket.emit("join", res.data.user._id);
+      window.dispatchEvent(new Event("auth-changed"));
       navigate("/dashboard");
     } catch (err) {
       setError(err.response?.data?.msg || "Login failed. Please try again.");

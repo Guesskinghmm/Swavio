@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import api from "../api/axios";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Users, Award, ArrowRight } from "lucide-react";
+import { Users, Award, ArrowRight, CheckCircle2, Circle, Sparkles } from "lucide-react";
 
 import WelcomeBanner     from "../components/dashboard/WelcomeBanner";
 import DashboardStats    from "../components/dashboard/DashboardStats";
@@ -55,6 +55,11 @@ export default function Dashboard() {
     );
   }
 
+  const hasSkills = (user.skillsToTeach?.length > 0) || (user.skillsToLearn?.length > 0);
+  const hasConnection = connections.some((c) => c.status === "accepted");
+  const hasSession = sessions.length > 0;
+  const needsOnboarding = !hasSkills || !hasConnection || !hasSession;
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
 
@@ -62,6 +67,93 @@ export default function Dashboard() {
       <motion.div {...fadeUp(0)}>
         <WelcomeBanner user={user} />
       </motion.div>
+
+      {/* New-User Getting Started Checklist */}
+      {needsOnboarding && (
+        <motion.div {...fadeUp(0.03)} className="card card-p mb-6 border-brand-200 dark:border-brand-800/60 bg-brand-50/40 dark:bg-brand-950/20">
+          <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <Sparkles size={16} className="text-brand-500" />
+              <h2 className="text-sm font-bold text-gray-900 dark:text-white">
+                Getting Started on Swavio
+              </h2>
+            </div>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              Complete these steps to unlock your skill swaps
+            </span>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <button
+              onClick={() => navigate("/profile")}
+              className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-colors ${
+                hasSkills
+                  ? "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/20"
+                  : "border-brand-300 dark:border-brand-700 bg-white dark:bg-gray-900 hover:border-brand-500"
+              }`}
+            >
+              {hasSkills ? (
+                <CheckCircle2 size={18} className="text-emerald-500 shrink-0" />
+              ) : (
+                <Circle size={18} className="text-brand-500 shrink-0" />
+              )}
+              <div>
+                <p className="text-xs font-semibold text-gray-900 dark:text-white">
+                  1. Add your skills
+                </p>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                  {hasSkills ? "Skills configured" : "Set skills to teach & learn"}
+                </p>
+              </div>
+            </button>
+
+            <button
+              onClick={() => navigate("/matchmaking")}
+              className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-colors ${
+                hasConnection
+                  ? "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/20"
+                  : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:border-brand-500"
+              }`}
+            >
+              {hasConnection ? (
+                <CheckCircle2 size={18} className="text-emerald-500 shrink-0" />
+              ) : (
+                <Circle size={18} className="text-gray-400 shrink-0" />
+              )}
+              <div>
+                <p className="text-xs font-semibold text-gray-900 dark:text-white">
+                  2. Connect with a peer
+                </p>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                  {hasConnection ? "Partner connected" : "Discover & send a request"}
+                </p>
+              </div>
+            </button>
+
+            <button
+              onClick={() => navigate("/sessions")}
+              className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-colors ${
+                hasSession
+                  ? "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/20"
+                  : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:border-brand-500"
+              }`}
+            >
+              {hasSession ? (
+                <CheckCircle2 size={18} className="text-emerald-500 shrink-0" />
+              ) : (
+                <Circle size={18} className="text-gray-400 shrink-0" />
+              )}
+              <div>
+                <p className="text-xs font-semibold text-gray-900 dark:text-white">
+                  3. Book a session
+                </p>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                  {hasSession ? "Session scheduled" : "Schedule your first swap"}
+                </p>
+              </div>
+            </button>
+          </div>
+        </motion.div>
+      )}
 
       {/* Stats */}
       <motion.div {...fadeUp(0.05)}>

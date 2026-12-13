@@ -9,6 +9,9 @@ export const register = async (req, res) => {
     if (!fullName || !email || !password)
       return res.status(400).json({ msg: 'All fields required' });
 
+    if (password.length < 8)
+      return res.status(400).json({ msg: 'Password must be at least 8 characters' });
+
     const normalizedEmail = email.toLowerCase().trim();
     const existing = await User.findOne({ email: normalizedEmail });
     if (existing) return res.status(400).json({ msg: 'User already exists' });

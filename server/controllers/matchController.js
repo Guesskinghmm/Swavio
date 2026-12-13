@@ -32,26 +32,33 @@ export const findMatches = async (req, res) => {
       _id: { $nin: Array.from(excludedUserIds).map((id) => new mongoose.Types.ObjectId(id)) },
     };
 
-    // Match logic
+    const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    // Match logic (case-insensitive)
     if (intent === "learn") {
       // Learner seeks teachers
       if (skill) {
-        query.skillsToTeach = { $regex: new RegExp(`^${skill}$`, "i") };
+        query.skillsToTeach = { $regex: new RegExp(escapeRegex(skill.trim()), "i") };
       } else if (currentUser.skillsToLearn?.length > 0) {
-        query.skillsToTeach = { $in: currentUser.skillsToLearn };
+        query.skillsToTeach = {
+          $in: currentUser.skillsToLearn.map((s) => new RegExp(`^${escapeRegex(s.trim())}$`, "i")),
+        };
       }
     } else if (intent === "teach") {
       // Teacher seeks learners
       if (skill) {
-        query.skillsToLearn = { $regex: new RegExp(`^${skill}$`, "i") };
+        query.skillsToLearn = { $regex: new RegExp(escapeRegex(skill.trim()), "i") };
       } else if (currentUser.skillsToTeach?.length > 0) {
-        query.skillsToLearn = { $in: currentUser.skillsToTeach };
+        query.skillsToLearn = {
+          $in: currentUser.skillsToTeach.map((s) => new RegExp(`^${escapeRegex(s.trim())}$`, "i")),
+        };
       }
     }
 
-    // Optional: Filter by availability day
+    // Optional: Filter by availability day (accept both hyphen and en-dash)
     if (availability) {
-      query["availability.day"] = { $regex: availability, $options: "i" };
+      const normalizedAvail = escapeRegex(availability).replace(/[-–]/g, "[-–]");
+      query["availability.day"] = { $regex: normalizedAvail, $options: "i" };
     }
 
     const matches = await User.find(query).select("-password");

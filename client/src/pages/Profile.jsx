@@ -3,6 +3,7 @@ import api from "../api/axios";
 import Cropper from "react-easy-crop";
 import { getAvatarUrl, handleAvatarError } from "../utils/avatarUrl";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "react-hot-toast";
 import { Edit3, Trash2, Star, Calendar, BookOpen, Award, CheckCircle, Mail, MapPin, X, Crop } from "lucide-react";
 
 // ─────────────────────────────────────────────
@@ -285,10 +286,11 @@ export default function Profile() {
       setSelectedFile(null);
       setCropSrc(null);
       setShowSidebar(false);
-      alert("Profile updated successfully!");
+      window.dispatchEvent(new Event("auth-changed"));
+      toast.success("Profile updated successfully!");
     } catch (err) {
       console.error("Failed to update profile", err);
-      alert("Failed to update profile! Please check your network or server logs.");
+      toast.error(err.response?.data?.error || err.response?.data?.message || "Failed to update profile!");
     }
   };
 
@@ -301,8 +303,11 @@ export default function Profile() {
       fetchProfile();
       setPreviewImage(null);
       setSelectedFile(null);
+      window.dispatchEvent(new Event("auth-changed"));
+      toast.success("Profile picture removed.");
     } catch (err) {
       console.error("Failed to delete picture", err);
+      toast.error("Failed to remove profile picture.");
     }
   };
 

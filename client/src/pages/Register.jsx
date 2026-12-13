@@ -4,6 +4,7 @@ import { useNavigate, Link } from "react-router-dom";
 import logo from "../assets/logo.png";
 import { AlertCircle, Loader2 } from "lucide-react";
 import GoogleAuthButton from "../components/GoogleAuthButton";
+import { socket } from "../socket";
 
 export default function Register() {
   const [form, setForm]       = useState({ fullName: "", email: "", password: "" });
@@ -17,6 +18,10 @@ export default function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (form.password.length < 8) {
+      setError("Password must be at least 8 characters long.");
+      return;
+    }
     setLoading(true);
     try {
       const res = await api.post("/api/auth/register", form);
@@ -24,6 +29,8 @@ export default function Register() {
       localStorage.setItem("userId", res.data.user._id);
       localStorage.setItem("fullName", res.data.user.fullName || "");
       localStorage.setItem("user",   JSON.stringify(res.data.user));
+      socket.emit("join", res.data.user._id);
+      window.dispatchEvent(new Event("auth-changed"));
       navigate("/dashboard");
     } catch (err) {
       setError(err.response?.data?.msg || "Registration failed. Please try again.");
@@ -105,6 +112,7 @@ export default function Register() {
                 value={form.password}
                 onChange={handleChange}
                 placeholder="At least 8 characters"
+                minLength={8}
                 className="input"
                 required
               />

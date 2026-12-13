@@ -2,9 +2,9 @@ import React from "react";
 import { CalendarCheck, Clock } from "lucide-react";
 
 export default function ScheduleOverview({ sessions }) {
-  // Filter only upcoming sessions
+  // Filter only upcoming pending sessions
   const upcomingSessions = sessions
-    .filter((s) => !s.completed)
+    .filter((s) => s.status === "pending")
     .sort((a, b) => new Date(a.date) - new Date(b.date));
 
   const nextSession = upcomingSessions.length > 0 ? upcomingSessions[0] : null;

@@ -77,7 +77,7 @@ router.get("/pending/:userId", protect, async (req, res) => {
     const pending = await Connection.find({
       user2: userId,
       status: "pending",
-    }).populate("user1 user2", "fullName profilePicture availability skillsToTeach skillsToLearn");
+    }).populate("user1 user2", "fullName email profilePicture availability skillsToTeach skillsToLearn");
 
     res.json(pending);
   } catch (err) {
@@ -98,7 +98,7 @@ router.get("/pending/sent/:userId", protect, async (req, res) => {
     const sent = await Connection.find({
       user1: userId,
       status: "pending",
-    }).populate("user1 user2", "fullName profilePicture availability skillsToTeach skillsToLearn");
+    }).populate("user1 user2", "fullName email profilePicture availability skillsToTeach skillsToLearn");
 
     res.json(sent);
   } catch (err) {
@@ -119,7 +119,7 @@ router.get("/accepted/:userId", protect, async (req, res) => {
     const accepted = await Connection.find({
       status: "accepted",
       $or: [{ user1: userId }, { user2: userId }],
-    }).populate("user1 user2", "fullName profilePicture availability skillsToTeach skillsToLearn");
+    }).populate("user1 user2", "fullName email profilePicture availability skillsToTeach skillsToLearn");
 
     res.json(accepted);
   } catch (err) {

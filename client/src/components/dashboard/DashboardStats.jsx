@@ -9,8 +9,9 @@ const STAT_COLORS = [
 ];
 
 export default function DashboardStats({ user, sessions, connections, lastQuiz }) {
+  const acceptedCount = connections.filter((c) => c.status === "accepted").length;
   const stats = [
-    { label: "Connections", value: connections.length },
+    { label: "Connections", value: acceptedCount },
     { label: "Sessions",    value: sessions.length },
     {
       label: "Last Quiz",

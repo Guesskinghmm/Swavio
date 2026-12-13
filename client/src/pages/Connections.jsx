@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate } from "react-router-dom";
-import { User, Mail, Clock, Check, X, MessageCircle, Users } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import { toast } from "react-hot-toast";
+import { Mail, Clock, Check, X, MessageCircle, Users } from "lucide-react";
 import { getAvatarUrl, handleAvatarError } from "../utils/avatarUrl";
 
 export default function Connections() {
@@ -36,15 +37,23 @@ export default function Connections() {
   const handleAccept = async (id) => {
     try {
       await api.put(`/api/connection/accept/${id}`);
+      toast.success("Connection accepted!");
       fetchConnections();
-    } catch (err) { console.error("Failed to accept:", err); }
+    } catch (err) {
+      console.error("Failed to accept:", err);
+      toast.error("Failed to accept connection.");
+    }
   };
 
   const handleReject = async (id) => {
     try {
       await api.delete(`/api/connection/${id}`);
+      toast.success("Connection removed.");
       fetchConnections();
-    } catch (err) { console.error("Failed to reject:", err); }
+    } catch (err) {
+      console.error("Failed to reject:", err);
+      toast.error("Failed to update connection.");
+    }
   };
 
   const TABS = [
@@ -58,7 +67,7 @@ export default function Connections() {
       ? conn.user1
       : type === "sent"
       ? conn.user2
-      : conn.user1._id === userId
+      : (conn.user1?._id || conn.user1) === userId
       ? conn.user2
       : conn.user1;
 
@@ -130,13 +139,19 @@ export default function Connections() {
 
             if (data.length === 0) {
               return (
-                <div className="text-center py-16 text-gray-400 dark:text-gray-500">
-                  <Users size={32} className="mx-auto mb-3 opacity-40" />
+                <div className="text-center py-16 text-gray-400 dark:text-gray-500 space-y-3">
+                  <Users size={32} className="mx-auto opacity-40" />
                   <p className="text-sm">
                     {type === "received" ? "No pending requests." :
                      type === "sent"     ? "No sent requests."    :
                                           "No connections yet. Start connecting through Matchmaking."}
                   </p>
+                  <button
+                    onClick={() => navigate("/matchmaking")}
+                    className="btn btn-primary btn-sm mx-auto"
+                  >
+                    Discover Matches
+                  </button>
                 </div>
               );
             }
@@ -145,6 +160,7 @@ export default function Connections() {
               <div className="grid sm:grid-cols-2 gap-3">
                 {data.map((conn) => {
                   const user = getUser(conn, type);
+                  if (!user) return null;
                   return (
                     <motion.div
                       key={conn._id}
@@ -159,12 +175,17 @@ export default function Connections() {
                         className="w-12 h-12 rounded-full object-cover border border-gray-200 dark:border-gray-700 shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                        <Link
+                          to={`/profile/${user._id}`}
+                          className="text-sm font-semibold text-gray-900 dark:text-white hover:text-brand-600 dark:hover:text-brand-400 truncate block"
+                        >
                           {user.fullName || "Unknown"}
-                        </p>
-                        <p className="text-xs text-gray-400 flex items-center gap-1 mt-0.5 truncate">
-                          <Mail size={11} /> {user.email}
-                        </p>
+                        </Link>
+                        {user.email && (
+                          <p className="text-xs text-gray-400 flex items-center gap-1 mt-0.5 truncate">
+                            <Mail size={11} /> {user.email}
+                          </p>
+                        )}
                         {user.availability?.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1">
                             {user.availability.slice(0, 2).map((slot, i) => (
